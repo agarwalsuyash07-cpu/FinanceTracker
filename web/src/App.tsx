@@ -1,15 +1,16 @@
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
-import { InboxIcon, ListIcon, PeopleIcon } from "./components/Icons";
+import { GaugeIcon, InboxIcon, ListIcon, PeopleIcon } from "./components/Icons";
 import { type Account, type Category, loadRefs } from "./lib/db";
 import { supabase } from "./lib/supabase";
 import { AddCash } from "./screens/AddCash";
+import { Budget } from "./screens/Budget";
 import { Inbox } from "./screens/Inbox";
 import { Login } from "./screens/Login";
 import { Owed } from "./screens/Owed";
 import { Transactions } from "./screens/Transactions";
 
-type Tab = "inbox" | "owed" | "list";
+type Tab = "inbox" | "budget" | "owed" | "list";
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -27,7 +28,7 @@ export default function App() {
 function Shell() {
   const [refs, setRefs] = useState<{ categories: Category[]; accounts: Account[] } | null>(null);
   const [error, setError] = useState(false);
-  const [tab, setTab] = useState<Tab>(() => (location.hash === "#list" ? "list" : location.hash === "#owed" ? "owed" : "inbox"));
+  const [tab, setTab] = useState<Tab>(() => (location.hash === "#list" ? "list" : location.hash === "#owed" ? "owed" : location.hash === "#budget" ? "budget" : "inbox"));
   const [adding, setAdding] = useState(location.hash === "#add");
   const [inboxKey, setInboxKey] = useState(0);
   const [pending, setPending] = useState<number | null>(null);
@@ -53,6 +54,7 @@ function Shell() {
     <div className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)]">
       <main className="flex flex-1 flex-col pb-[calc(64px+env(safe-area-inset-bottom))]">
         {tab === "inbox" && <Inbox key={inboxKey} categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} />}
+        {tab === "budget" && <Budget categories={categories} />}
         {tab === "owed" && <Owed categories={categories} accounts={accounts} notify={notify} />}
         {tab === "list" && <Transactions categories={categories} accounts={accounts} onSignOut={() => supabase.auth.signOut()} />}
       </main>
@@ -76,9 +78,12 @@ function Shell() {
       )}
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-seam bg-satchel pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-3">
+        <div className="grid grid-cols-4">
           <TabButton label="Inbox" active={tab === "inbox"} onClick={() => setTab("inbox")} badge={pending || null}>
             <InboxIcon />
+          </TabButton>
+          <TabButton label="Budget" active={tab === "budget"} onClick={() => setTab("budget")}>
+            <GaugeIcon />
           </TabButton>
           <TabButton label="Who owes me" active={tab === "owed"} onClick={() => setTab("owed")}>
             <PeopleIcon />

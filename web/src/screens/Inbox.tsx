@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BudgetLine } from "../components/BudgetLine";
 import { EditSheet } from "../components/EditSheet";
 import { PlusIcon } from "../components/Icons";
 import { SortSheet } from "../components/SortSheet";
@@ -75,6 +76,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash }: {
               </p>
             )}
           </div>
+          <BudgetLine categories={categories} />
 
           {view.leftovers.map(([day, list]) => (
             <section key={day} aria-label={`Left from ${dayLabel(day)}`} className="mt-4">

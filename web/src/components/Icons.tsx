@@ -26,6 +26,13 @@ export const ListIcon = () => (
     <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
   </svg>
 );
+export const GaugeIcon = () => (
+  <svg {...base}>
+    <path d="M4 17a8 8 0 1 1 16 0" />
+    <path d="M12 17l4.2-5" />
+    <path d="M4 17h16" />
+  </svg>
+);
 export const PeopleIcon = () => (
   <svg {...base}>
     <circle cx="9" cy="8" r="3.25" />

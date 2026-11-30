@@ -1,4 +1,5 @@
-import { istDayKey, monthRange } from "./dates";
+import type { Sub } from "./budget";
+import { istDayKey, monthRange, shiftMonth } from "./dates";
 import { TRACK_FROM } from "./inbox";
 import type { Owed } from "./owed";
 import { supabase } from "./supabase";
@@ -131,6 +132,47 @@ export async function setSplit(txnId: number, people: { person: string; amount_p
 // creditTxnId = the payment that repaid them; null when paid back in cash.
 export async function settleOwed(ids: number[], creditTxnId: number | null) {
   must(await supabase.from("owed").update({ settled_at: new Date().toISOString(), settled_txn_id: creditTxnId }).in("id", ids));
+}
+
+export type Budget = { total: number | null; limits: Map<number, number>; txns: Txn[]; prevTxns: Txn[]; subs: Sub[] };
+
+const tracked = (from: string) => (from < istStart(TRACK_FROM) ? istStart(TRACK_FROM) : from);
+const monthTxns = async (ym: string) => {
+  const [from, to] = monthRange(ym);
+  return must<Txn[]>(await supabase.from("transactions").select(COLS).eq("direction", "debit").gte("occurred_at", tracked(from)).lt("occurred_at", to));
+};
+
+// The plan in force for a month = the latest month_budgets row on or before it, with that same month's category limits.
+export async function loadBudget(ym: string): Promise<Budget> {
+  const prev = shiftMonth(ym, -1);
+  const [plan, txns, prevTxns, subs] = await Promise.all([
+    supabase.from("month_budgets").select("month,total_paise").lte("month", `${ym}-01`).order("month", { ascending: false }).limit(1),
+    monthTxns(ym),
+    prev >= TRACK_FROM.slice(0, 7) ? monthTxns(prev) : Promise.resolve([] as Txn[]),
+    supabase.from("subscriptions").select("merchant,amount_paise,next_due").eq("active", true),
+  ]);
+  const row = must<{ month: string; total_paise: number }[]>(plan)[0];
+  const limits = row
+    ? must<{ category_id: number; limit_paise: number }[]>(
+      await supabase.from("budgets").select("category_id,limit_paise").eq("month", row.month),
+    )
+    : [];
+  return {
+    total: row?.total_paise ?? null,
+    limits: new Map(limits.map((l) => [l.category_id, l.limit_paise])),
+    txns,
+    prevTxns,
+    subs: must<Sub[]>(subs).filter((s) => s.next_due),
+  };
+}
+
+export async function saveBudget(ym: string, total: number, limits: Map<number, number>) {
+  const month = `${ym}-01`;
+  must(await supabase.from("month_budgets").upsert({ month, total_paise: total }));
+  must(await supabase.from("budgets").delete().eq("month", month));
+  if (limits.size) {
+    must(await supabase.from("budgets").insert([...limits].map(([category_id, limit_paise]) => ({ category_id, month, limit_paise }))));
+  }
 }
 
 // Spent = my share of debits that aren't transfers.

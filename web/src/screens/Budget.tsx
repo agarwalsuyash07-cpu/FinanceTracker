@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useState } from "react";
+import { BudgetSheet } from "../components/BudgetSheet";
+import { ChevronLeft, ChevronRight } from "../components/Icons";
+import { budgetView } from "../lib/budget";
+import { currentMonth, dayLabel, monthLabel, shiftMonth } from "../lib/dates";
+import { type Budget as BudgetData, type Category, loadBudget } from "../lib/db";
+import { TRACK_FROM } from "../lib/inbox";
+import { formatINR, signedINR } from "../lib/money";
+import { ticketColor } from "../lib/tickets";
+
+const lastDay = (ym: string, days: number) => `${ym}-${String(days).padStart(2, "0")}`;
+const longDate = (key: string) => dayLabel(key, new Date(0)); // always "Thu 31 Dec", never "Today"
+
+// This month's spend against the plan, where the pace is heading, and per-category limits.
+export function Budget({ categories }: { categories: Category[] }) {
+  const [month, setMonth] = useState(currentMonth());
+  const [data, setData] = useState<BudgetData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+
+  const reload = useCallback(() => {
+    loadBudget(month)
+      .then((d) => {
+        setData(d);
+        setError(null);
+      })
+      .catch(() => setError("Couldn't load your budget. Check your connection."));
+  }, [month]);
+  useEffect(reload, [reload]);
+
+  const [now] = useState(() => new Date());
+  const v = data?.total ? budgetView({ month, now, txns: data.txns, total: data.total, limits: data.limits, subs: data.subs }) : null;
+  const prevAvg = data && data.prevTxns.length
+    ? budgetView({ month: shiftMonth(month, -1), now, txns: data.prevTxns, total: 1, limits: new Map(), subs: [] }).avgPerDay
+    : null;
+  const pct = v && data?.total ? Math.min(100, Math.round((v.spent / data.total) * 100)) : 0;
+  const hot = v && data?.total ? v.spent >= data.total * 0.8 || v.over > 0 : false;
+  const cat = (id: number | null) => categories.find((c) => c.id === id);
+
+  return (
+    <section className="flex flex-1 flex-col">
+      <div className="flex items-center justify-between px-4 pt-3">
+        <h1 className="text-[28px] font-bold leading-tight">Budget</h1>
+        {data?.total && (
+          <button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-full border border-seam px-4 text-[15px] font-semibold">Edit</button>
+        )}
+      </div>
+      <div className="flex items-center px-2">
+        <button type="button" aria-label="Previous month" disabled={month <= TRACK_FROM.slice(0, 7)} onClick={() => setMonth(shiftMonth(month, -1))} className="flex size-11 items-center justify-center text-muted disabled:opacity-30">
+          <ChevronLeft />
+        </button>
+        <span className="w-[5.5em] text-center text-[17px] font-semibold">{monthLabel(month)}</span>
+        <button type="button" aria-label="Next month" disabled={month >= currentMonth()} onClick={() => setMonth(shiftMonth(month, 1))} className="flex size-11 items-center justify-center text-muted disabled:opacity-30">
+          <ChevronRight />
+        </button>
+      </div>
+
+      {error && <p role="alert" className="px-4 pt-4 text-[16px] text-alert">{error}</p>}
+      {!data && !error && <div aria-busy className="mx-4 mt-4 h-40 rounded-xl bg-rack" />}
+
+      {data && !data.total && (
+        <div className="flex flex-1 flex-col justify-end px-4 pb-6">
+          <h2 className="text-[24px] font-bold leading-tight">Set a budget for {monthLabel(month)}.</h2>
+          <p className="mt-2 max-w-[34ch] text-[16px] text-muted">One number for the month. Category limits are optional. It carries over to next month until you change it.</p>
+          <button type="button" onClick={() => setEditing(true)} className="mt-6 h-14 rounded-xl bg-paper text-[17px] font-bold text-ink">Set monthly budget</button>
+        </div>
+      )}
+
+      {v && data?.total && (
+        <>
+          <div className="mt-2 px-4">
+            <p className="flex items-baseline justify-between">
+              <span className="font-num text-[34px] font-extrabold leading-tight text-out">{signedINR(v.spent, "out")}</span>
+              <span className="text-[15px] text-muted">of {formatINR(data.total)}</span>
+            </p>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-rack" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">
+              <div className={`h-full rounded-full ${hot ? "bg-alert" : "bg-paper"}`} style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+
+          {v.current && (
+            <article className="perforated mx-4 mt-4 rounded-b-2xl bg-paper px-5 pb-4 pt-6 text-ink">
+              <p className="text-[14px] text-ink-soft">
+                {v.early ? `Early estimate, day ${v.elapsed} of ${v.days}. ` : ""}At this pace, by {longDate(lastDay(month, v.days))}
+              </p>
+              <p className={`mt-1 font-num text-[40px] font-extrabold leading-none ${v.early ? "text-ink-soft" : ""}`}>{formatINR(v.projected)}</p>
+              {v.early ? (
+                <p className="mt-2 text-[16px] text-ink-soft">One or two big days swing this a lot. The real projection starts on the 5th.</p>
+              ) : (
+                <p className={`mt-2 text-[16px] font-semibold ${v.over > 0 ? "text-out-ink" : "text-in-ink"}`}>
+                  {v.over > 0 ? `${formatINR(v.over)} over budget` : `${formatINR(-v.over)} to spare`}
+                  {v.runOutOn && v.over > 0 ? `. You'd run out around ${longDate(v.runOutOn)}.` : "."}
+                </p>
+              )}
+              {v.upcomingSubs.length > 0 && (
+                <p className="mt-2 text-[14px] text-ink-soft">
+                  Includes {v.upcomingSubs.map((s) => `${s.merchant} ${formatINR(s.amount_paise)} due ${longDate(s.next_due)}`).join(", ")}.
+                </p>
+              )}
+            </article>
+          )}
+
+          <dl className="mx-4 mt-4 grid grid-cols-3 gap-2">
+            <Stat label="Per day so far" value={formatINR(v.avgPerDay)} />
+            <Stat label="Last month"value={prevAvg !== null ? `${formatINR(prevAvg)}/day` : "Not yet"} />
+            {v.current && <Stat label="Safe per day" value={formatINR(v.safePerDay)} strong />}
+          </dl>
+
+          <section aria-label="Categories" className="mt-5">
+            <h2 className="border-b border-seam px-4 py-2 text-[13px] font-semibold text-muted">Categories</h2>
+            {v.categories.length === 0 && <p className="px-4 pt-4 text-[16px] text-muted">Nothing spent yet this month.</p>}
+            <ul>
+              {v.categories.map((c) => {
+                const name = c.id === null ? "Unsorted" : cat(c.id)?.name;
+                const ratio = c.limit ? Math.min(100, Math.round((c.spent / c.limit) * 100)) : null;
+                return (
+                  <li key={c.id ?? "none"} className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span aria-hidden className={`h-6 w-3.5 shrink-0 rounded-[3px] ${c.id === null ? "border border-dashed border-dim" : ""}`} style={c.id === null ? undefined : { background: ticketColor(name) }} />
+                      <span className="flex-1 text-[16px] font-semibold">{name}</span>
+                      <span className={`font-num text-[17px] font-bold ${c.warn ? "text-alert" : ""}`}>{formatINR(c.spent)}</span>
+                      {c.limit !== null && <span className="w-20 text-right text-[14px] text-dim">of {formatINR(c.limit).replace(/\.00$/, "")}</span>}
+                    </div>
+                    {ratio !== null && (
+                      <div className="ml-6.5 mt-2 h-1.5 overflow-hidden rounded-full bg-rack">
+                        <div className={`h-full rounded-full ${c.warn ? "bg-alert" : "bg-muted"}`} style={{ width: `${ratio}%` }} />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
+      )}
+
+      {editing && data && (
+        <BudgetSheet
+          month={month}
+          categories={categories}
+          total={data.total}
+          limits={data.limits}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function Stat({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="rounded-xl bg-rack px-3 py-2.5">
+      <dt className="text-[12px] text-dim">{label}</dt>
+      <dd className={`mt-0.5 font-num text-[18px] font-bold ${strong ? "text-paper" : "text-muted"}`}>{value}</dd>
+    </div>
+  );
+}

@@ -33,6 +33,12 @@ const tables: Record<string, Record<string, unknown>[]> = {
     vpa_masked: null, category_id, note: id === 6 ? "Chai with the lab group" : null, status, source: id === 6 || id === 11 ? "manual" : "email",
     is_transfer: false, is_split: [5, 10, 11].includes(id as number), subscription_id: id === 4 ? 1 : null,
   })),
+  month_budgets: [{ month: `${todayIst.slice(0, 7)}-01`, total_paise: 1500000 }],
+  budgets: [
+    { category_id: 1, month: `${todayIst.slice(0, 7)}-01`, limit_paise: 120000 },
+    { category_id: 3, month: `${todayIst.slice(0, 7)}-01`, limit_paise: 200000 },
+  ],
+  subscriptions: [{ merchant: "Music streaming", amount_paise: 14900, next_due: `${todayIst.slice(0, 7)}-24`, active: true }],
   owed: [
     [1, 5, "Rahul", 2000, null],
     [2, 5, "Priya", 2000, today("00:30")],
@@ -53,6 +59,7 @@ function query(table: string) {
     is: (k: string, v: unknown) => (tests.push((r) => r[k] === v), q),
     gte: (k: string, v: string) => (tests.push((r) => String(r[k]) >= v), q),
     lt: (k: string, v: string) => (tests.push((r) => String(r[k]) < v), q),
+    lte: (k: string, v: string) => (tests.push((r) => String(r[k]) <= v), q),
     then: (res: (r: { data: unknown; error: null }) => void) =>
       res({ data: (tables[table] ?? []).filter((r) => tests.every((t) => t(r))), error: null }),
   };

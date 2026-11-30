@@ -135,3 +135,13 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **Equal split** rounds each other person down to the paisa; the remainder stays with you.
 - Names are free text with suggestions from past names; grouping is case-insensitive.
 - Tabs now: Inbox · Who owes me · Transactions (Budget joins in step 3 between Inbox and Who owes me).
+
+## 2026-12-01 — Step 3: Budget
+
+- **`month_budgets(month, total_paise)`** holds the monthly total (takes priority); category limits stay in `budgets`. Owner-only RLS, anon revoked.
+- **Carry-forward at read time**: the plan for a month = the latest `month_budgets` row on or before it, plus that same month's category limits. No copy job; editing a month writes that month's rows. Clearing all category limits for a month sticks (limits come from the plan's own month).
+- **Spent** = my share of debits that aren't transfers, from 1 Dec (tracked) only. Card spends count on the day made; money in never reduces spending.
+- **Projection** (web/src/lib/budget.ts, unit-tested): average per elapsed IST day × days left, plus active subscriptions whose `next_due` is later this month, walked day by day to find the run-out date.
+- **Early estimate**: days 1–4 show the projection muted with no over-budget alarm (on Budget or the Inbox line), since one big day swings it. No "last month" until January (December is the first tracked month).
+- **Warnings (in-app)**: Budget shows red bar/amounts at ≥80% and over; Inbox shows one line when the month is projected over budget (after day 4) or a category passes 80% of its limit. Push reminders remain future work.
+- **Tabs final**: Inbox · Budget · Who owes me · Transactions.
