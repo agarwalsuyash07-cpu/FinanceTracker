@@ -55,5 +55,26 @@ card + amount + `last_charged` that has no linked charge that day.
 Free plan allows 2 active projects; this + `study-tracker` uses both.
 
 **Open flags.**
-- Free-tier pausing after ~7 days idle: unsure whether Edge Function calls count. Plan: daily heartbeat from Apps Script (M2).
-- `SUPABASE_SERVICE_ROLE_KEY` env name: still injected on current projects as far as I know; confirm on deploy.
+- Free-tier pausing after ~7 days idle: unsure whether Edge Function calls count. Mitigated by the daily heartbeat (M2).
+
+## 2026-12-01 — M2
+
+**Deploy.** Migration `init` applied; `ingest` v1 deployed with `verify_jwt=false`; owner row inserted; signups disabled (by you).
+`SUPABASE_SERVICE_ROLE_KEY` confirmed injected (resolves M1 flag).
+
+**Secret via CLI, not dashboard prompt.** The MCP secret prompt was unavailable. `INGEST_SECRET` lives in gitignored
+`supabase/functions/.env` and was pushed with `supabase secrets set --env-file`. It never appears in chat or git.
+
+**Apps Script labels per message, not per thread.** HDFC alerts share subjects ("View: Account update…"), so Gmail threads
+them together; a thread label would hide future alerts in that thread. Uses the Gmail advanced service
+(`Users.Messages.list/modify`). Re-lists after each batch instead of paginating, since labelling shifts results.
+
+**Heartbeat.** `POST {"ping": true}` → counts `raw_emails` (a real query). Apps Script `heartbeat` runs daily; a failure
+makes Apps Script email you, which doubles as a "project paused" alarm.
+
+**Accepted advisor warning.** `is_owner()` is SECURITY DEFINER and callable by `authenticated` via RPC. It only reveals
+whether the caller is the owner, and signups are off. Not worth a private schema. "Leaked password protection" is
+irrelevant (magic link only).
+
+**Live payloads as fixtures.** `raw_emails.body` stores exactly what Apps Script sent, so `*_live.txt` fixtures come from SQL,
+no extra logging code.

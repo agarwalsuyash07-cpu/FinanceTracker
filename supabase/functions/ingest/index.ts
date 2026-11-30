@@ -30,5 +30,10 @@ Deno.serve((req) =>
       if (error) throw error;
       return data as Email[];
     },
+    ping: async () => {
+      const { count, error } = await db.from("raw_emails").select("*", { count: "exact", head: true });
+      if (error) throw error;
+      return count ?? 0;
+    },
   })
 );

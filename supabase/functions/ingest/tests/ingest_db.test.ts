@@ -33,6 +33,7 @@ async function setup() {
       (await db.query<Email>(
         "select gmail_id, to_json(received_at) #>> '{}' as received_at, subject, body as body_plain from public.raw_emails where parse_status in ('unparsed','error')",
       )).rows,
+    ping: async () => (await db.query<{ n: number }>("select count(*)::int as n from public.raw_emails")).rows[0].n,
   };
   const send = (body: unknown, secret = SECRET) =>
     handle(new Request("http://local/ingest", { method: "POST", headers: { "x-ingest-secret": secret }, body: JSON.stringify(body) }), deps);
@@ -169,6 +170,15 @@ Deno.test("reparse re-runs unparsed emails through current parsers", async () =>
   assertEquals((await res.json()).count, 1);
   assertEquals((await rows("select count(*)::int as n from public.transactions"))[0].n, 1);
   assertEquals((await rows("select parse_status from public.raw_emails"))[0].parse_status, "parsed");
+});
+
+Deno.test("ping touches the database and stores nothing", async () => {
+  const { send, rows } = await setup();
+  const res = await send({ ping: true });
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { ok: true, raw_emails: 0 });
+  assertEquals((await rows("select count(*)::int as n from public.raw_emails"))[0].n, 0);
+  assertEquals((await send({ ping: true }, "wrong")).status, 401);
 });
 
 Deno.test("handler rejects wrong secret (401) and malformed payloads (400)", async () => {
