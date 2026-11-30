@@ -3,11 +3,14 @@ import { parseEmail } from "../parse.ts";
 import { toPaise } from "../parsers/util.ts";
 import { expected, FIXTURES, loadFixture } from "./fixtures.ts";
 
-for (const name of FIXTURES) {
+// *_live.txt = real Apps Script getPlainBody() payloads; they share expected.json with their base fixture.
+const LIVE = ["t3_cc_spend_live.txt"];
+
+for (const name of [...FIXTURES, ...LIVE]) {
   Deno.test(`parses ${name} to expected.json`, () => {
     const f = loadFixture(name);
     const got = parseEmail(f.body, f.received_at) as Record<string, unknown>;
-    const exp = expected[name];
+    const exp = expected[name.replace("_live", "")];
     assertEquals(got?.template, exp.template);
     for (const key of ["direction", "account_type", "last4", "amount_paise", "payee", "vpa_masked", "txn_date", "upi_ref", "merchant", "mandate_id"]) {
       if (key in exp) assertEquals(got[key], exp[key], key);

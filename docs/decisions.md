@@ -76,5 +76,19 @@ makes Apps Script email you, which doubles as a "project paused" alarm.
 whether the caller is the owner, and signups are off. Not worth a private schema. "Leaked password protection" is
 irrelevant (magic link only).
 
+**Bug: live T3 bodies wrap fields in `*bold*`.** `getPlainBody()` renders `<b>` as `*…*`
+(`*Rs. 2399.00*`, `*ANTHROPIC* CLAUDE SUB*`); the fixture had none, so all 5 card spends went to `unparsed`.
+Fix: T3 regex allows an optional `*` around each field; asterisks inside merchant names (`RAZ*SWIGGY`) are kept.
+Regression fixture: `t3_cc_spend_live.txt` (tracking links redacted). Fixed by reparse; no re-send needed.
+
+**Deploys go through the CLI** (`supabase functions deploy ingest --no-verify-jwt`). The MCP redeploy reused a stale
+absolute import-map path and failed; the CLI uploads repo files directly.
+
+**Backfill result (2026-12-01).** 158 emails: 146 parsed (105 UPI debit, 35 UPI credit, 5 card, 1 e-mandate),
+5 ignored (Oct 31 IST), 7 unparsed. 145 transactions, 0 duplicates. Anthropic T3+T4 → 1 transaction + 1 subscription.
+
+**Unparsed templates seen (left in queue, parsers on request):** balance notice ×4, declined card txn ×1,
+e-mandate registration (Spotify) ×1, upcoming e-mandate reminder (Anthropic) ×1.
+
 **Live payloads as fixtures.** `raw_emails.body` stores exactly what Apps Script sent, so `*_live.txt` fixtures come from SQL,
 no extra logging code.

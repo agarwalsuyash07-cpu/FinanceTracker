@@ -1,8 +1,9 @@
 import { type Txn, toPaise, ymd } from "./util.ts";
 
 // T3: "Rs. 2399.00 has been debited from your HDFC Bank Credit Card ending 9565 towards MERCHANT on 24 Nov, 2026 at 20:56:22."
+// Live getPlainBody() wraps fields in *bold*: "*Rs. 2399.00* ... ending *9565* towards *ANTHROPIC* CLAUDE SUB* on *24 Nov, ...*".
 const RE =
-  /Rs\.?\s?([\d,]+(?:\.\d{1,2})?) has been debited from your HDFC Bank Credit Card ending (\d{4}) towards (.+?) on (\d{1,2}) ([A-Za-z]{3,9}),? (\d{4}) at (\d{2}:\d{2}:\d{2})/i;
+  /Rs\.?\s?([\d,]+(?:\.\d{1,2})?)\*? has been debited from your HDFC Bank Credit Card ending \*?(\d{4})\*? towards \*?(.+?)\*? on \*?(\d{1,2}) ([A-Za-z]{3,9}),? (\d{4}) at (\d{2}:\d{2}:\d{2})/i;
 
 export function parseCcSpend(text: string): Txn | null {
   const m = text.match(RE);
