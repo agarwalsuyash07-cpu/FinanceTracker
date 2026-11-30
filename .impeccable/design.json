@@ -1,0 +1,521 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T20:43:15.028Z",
+  "title": "Design System: FinanceTracker",
+  "extensions": {
+    "colorMeta": {
+      "satchel": {
+        "role": "neutral",
+        "displayName": "Satchel",
+        "canonical": "#1a1512",
+        "tonalRamp": [
+          "#2b2522",
+          "#4b4039",
+          "#6d5b50",
+          "#8f7566",
+          "#a99284",
+          "#bfafa6",
+          "#d7d0cb",
+          "#f4f2f1"
+        ]
+      },
+      "rack": {
+        "role": "neutral",
+        "displayName": "Tin Rack",
+        "canonical": "#26201b",
+        "tonalRamp": [
+          "#2a2622",
+          "#4b423a",
+          "#6c5d51",
+          "#8e7967",
+          "#a89585",
+          "#beb1a7",
+          "#d7d1cb",
+          "#f4f2f1"
+        ]
+      },
+      "seam": {
+        "role": "neutral",
+        "displayName": "Seam",
+        "canonical": "#3a3129",
+        "tonalRamp": [
+          "#2a2622",
+          "#4b423a",
+          "#6c5e51",
+          "#8e7967",
+          "#a89585",
+          "#beb2a7",
+          "#d7d1cb",
+          "#f4f2f1"
+        ]
+      },
+      "paper": {
+        "role": "primary",
+        "displayName": "Ticket Paper",
+        "canonical": "#f3eadf",
+        "tonalRamp": [
+          "#31271b",
+          "#59452c",
+          "#82623a",
+          "#af8046",
+          "#c49b69",
+          "#d1b694",
+          "#e1d3c1",
+          "#f6f3ef"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Kraft",
+        "canonical": "#b5a797",
+        "tonalRamp": [
+          "#2a2722",
+          "#4b433a",
+          "#6c5f51",
+          "#8e7c67",
+          "#a79885",
+          "#beb3a7",
+          "#d7d1cb",
+          "#f4f2f1"
+        ]
+      },
+      "dim": {
+        "role": "neutral",
+        "displayName": "Dim Kraft",
+        "canonical": "#9a8c7d",
+        "tonalRamp": [
+          "#292623",
+          "#48433c",
+          "#685f54",
+          "#897b6c",
+          "#a3978a",
+          "#bbb3aa",
+          "#d5d1cd",
+          "#f3f2f1"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1a1512",
+        "tonalRamp": [
+          "#2b2522",
+          "#4b4039",
+          "#6d5b50",
+          "#8f7566",
+          "#a99284",
+          "#bfafa6",
+          "#d7d0cb",
+          "#f4f2f1"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#6b5d50",
+        "tonalRamp": [
+          "#2a2623",
+          "#49423b",
+          "#6a5e53",
+          "#8b7a6a",
+          "#a59688",
+          "#bcb2a9",
+          "#d6d1cc",
+          "#f3f2f1"
+        ]
+      },
+      "credit-ink": {
+        "role": "semantic",
+        "displayName": "Credit Green",
+        "canonical": "#1e6b35",
+        "tonalRamp": [
+          "#183421",
+          "#275e37",
+          "#328b4c",
+          "#3abb60",
+          "#5ecf80",
+          "#8dd8a4",
+          "#bee5c9",
+          "#eef7f0"
+        ]
+      },
+      "alert": {
+        "role": "semantic",
+        "displayName": "Signal Coral",
+        "canonical": "#ff6f61",
+        "tonalRamp": [
+          "#3f120e",
+          "#731a11",
+          "#ad1d0f",
+          "#ed1c08",
+          "#fb4432",
+          "#f57c70",
+          "#f4b5ae",
+          "#faecea"
+        ]
+      },
+      "ticket-food": {
+        "role": "tertiary",
+        "displayName": "Food Ticket",
+        "canonical": "#f6a9b6",
+        "tonalRamp": [
+          "#3a1219",
+          "#6a1b28",
+          "#9e1e34",
+          "#d71d3d",
+          "#e84560",
+          "#e87d8f",
+          "#edb5be",
+          "#f9ecee"
+        ]
+      },
+      "ticket-groceries": {
+        "role": "tertiary",
+        "displayName": "Groceries Ticket",
+        "canonical": "#9be0a0",
+        "tonalRamp": [
+          "#19331b",
+          "#285c2c",
+          "#35883b",
+          "#3eb747",
+          "#61cc69",
+          "#90d595",
+          "#bfe3c1",
+          "#eef7ef"
+        ]
+      },
+      "ticket-transport": {
+        "role": "tertiary",
+        "displayName": "Transport Ticket",
+        "canonical": "#f6e27a",
+        "tonalRamp": [
+          "#3c3511",
+          "#6d5f18",
+          "#a38d19",
+          "#dfbe16",
+          "#eed23e",
+          "#ecda79",
+          "#efe6b3",
+          "#f9f7eb"
+        ]
+      },
+      "ticket-shopping": {
+        "role": "tertiary",
+        "displayName": "Shopping Ticket",
+        "canonical": "#9cc8f0",
+        "tonalRamp": [
+          "#142738",
+          "#1e4466",
+          "#246199",
+          "#267ecf",
+          "#4c9ae1",
+          "#82b5e3",
+          "#b7d2eb",
+          "#ecf3f8"
+        ]
+      },
+      "ticket-subscriptions": {
+        "role": "tertiary",
+        "displayName": "Subscriptions Ticket",
+        "canonical": "#b9b6f5",
+        "tonalRamp": [
+          "#151439",
+          "#211d67",
+          "#28229a",
+          "#2c23d1",
+          "#514ae3",
+          "#8580e5",
+          "#b9b7eb",
+          "#edecf8"
+        ]
+      },
+      "ticket-bills": {
+        "role": "tertiary",
+        "displayName": "Bills Ticket",
+        "canonical": "#f5b97a",
+        "tonalRamp": [
+          "#3b2711",
+          "#6c4318",
+          "#a2601a",
+          "#dd7d18",
+          "#ed9940",
+          "#ebb47a",
+          "#efd2b3",
+          "#f9f2eb"
+        ]
+      },
+      "ticket-entertainment": {
+        "role": "tertiary",
+        "displayName": "Entertainment Ticket",
+        "canonical": "#f28b82",
+        "tonalRamp": [
+          "#3a1612",
+          "#6a211b",
+          "#9f281e",
+          "#d72c1d",
+          "#e85245",
+          "#e8857d",
+          "#edb9b5",
+          "#f9edec"
+        ]
+      },
+      "ticket-education": {
+        "role": "tertiary",
+        "displayName": "Education Ticket",
+        "canonical": "#86dccf",
+        "tonalRamp": [
+          "#193430",
+          "#275d55",
+          "#338a7d",
+          "#3bbaa7",
+          "#5fcebd",
+          "#8ed7cc",
+          "#bee4de",
+          "#eef7f5"
+        ]
+      },
+      "ticket-health": {
+        "role": "tertiary",
+        "displayName": "Health Ticket",
+        "canonical": "#d4e38a",
+        "tonalRamp": [
+          "#303517",
+          "#566024",
+          "#7f8f2e",
+          "#a9c134",
+          "#bfd459",
+          "#cddb8a",
+          "#dfe6bc",
+          "#f6f7ed"
+        ]
+      },
+      "ticket-travel": {
+        "role": "tertiary",
+        "displayName": "Travel Ticket",
+        "canonical": "#e8cfa8",
+        "tonalRamp": [
+          "#342918",
+          "#5f4926",
+          "#8c6830",
+          "#bd8938",
+          "#d1a35c",
+          "#d9bb8c",
+          "#e5d6bd",
+          "#f7f3ee"
+        ]
+      },
+      "ticket-gifts": {
+        "role": "tertiary",
+        "displayName": "Gifts Ticket",
+        "canonical": "#efa8e8",
+        "tonalRamp": [
+          "#371534",
+          "#64215d",
+          "#95288a",
+          "#c92bba",
+          "#dc51ce",
+          "#e085d7",
+          "#e9b9e4",
+          "#f8edf7"
+        ]
+      },
+      "ticket-other": {
+        "role": "tertiary",
+        "displayName": "Other Ticket (fallback)",
+        "canonical": "#cfc6ba",
+        "tonalRamp": [
+          "#2b2722",
+          "#4b443a",
+          "#6d6050",
+          "#8f7d66",
+          "#a99984",
+          "#beb4a7",
+          "#d7d2cb",
+          "#f4f2f1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "amount": {
+        "displayName": "Fare Amount",
+        "purpose": "Hero money on the paper stub and Add-cash display; paise 0.38em, raised 0.9em."
+      },
+      "headline": {
+        "displayName": "Screen Title",
+        "purpose": "One per tab."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Payee on the stub, sheet titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Fields and list text; inputs never below 16px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, toggles, meta lines, day headers."
+      },
+      "chip-name": {
+        "displayName": "Ticket Chip Name",
+        "purpose": "Category names on ticket chips only."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "press",
+        "value": "transform 150ms ease-out to scale(0.96)",
+        "purpose": "Ticket chip press."
+      },
+      {
+        "name": "punch-disc",
+        "value": "transform 200ms ease-out, scale(0) to scale(1)",
+        "purpose": "Satchel disc punched into the stub; stub background tints to the ticket colour over 200ms."
+      },
+      {
+        "name": "punch-hold",
+        "value": "320ms",
+        "purpose": "Hold between punch and swapping in the next stub."
+      },
+      {
+        "name": "rise",
+        "value": "translateY(16px) to 0, 240ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Next stub rises into place."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all transition and animation durations 0ms",
+        "purpose": "Global prefers-reduced-motion override; the punch becomes an instant swap."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "390px design width; single column, no breakpoints"
+      }
+    ],
+    "masks": [
+      {
+        "name": "ticket",
+        "value": "radial-gradient(6px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(6px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat",
+        "purpose": "Notched short edges on ticket chips."
+      },
+      {
+        "name": "perforated",
+        "value": "radial-gradient(5px at 50% 0, #0000 97%, #000) 0 0 / 14px 100% repeat-x",
+        "purpose": "Perforated top edge on the paper stub."
+      }
+    ],
+    "focus": {
+      "outline": "2px solid var(--color-paper)",
+      "outlineOffset": "2px",
+      "caret": "var(--color-paper)",
+      "selection": "paper background, ink text"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Full-width paper action: Save changes, Add a cash payment.",
+      "html": "<button class=\"ds-btn-primary\">Save changes</button>",
+      "css": ".ds-btn-primary{height:56px;width:100%;border:0;border-radius:12px;background:var(--color-paper,#f3eadf);color:var(--color-ink,#1a1512);font:700 17px 'Sofia Sans Variable',system-ui,sans-serif}.ds-btn-primary:focus-visible{outline:2px solid #f3eadf;outline-offset:2px}.ds-btn-primary:disabled{background:#26201b;color:#9a8c7d}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Rack-filled quick action beside a field (Half, Third).",
+      "html": "<button class=\"ds-btn-secondary\">Half</button>",
+      "css": ".ds-btn-secondary{height:48px;padding:0 16px;border:0;border-radius:12px;background:#26201b;color:#f3eadf;font:600 16px 'Sofia Sans Variable',system-ui,sans-serif}.ds-btn-secondary:active{background:#3a3129}.ds-btn-secondary:focus-visible{outline:2px solid #f3eadf;outline-offset:2px}"
+    },
+    {
+      "name": "Toggle Chip",
+      "kind": "chip",
+      "refersTo": "toggle-chip",
+      "description": "Note / Split toggles under the stub.",
+      "html": "<button class=\"ds-toggle\" aria-pressed=\"false\">Note</button> <button class=\"ds-toggle\" aria-pressed=\"true\">Split</button>",
+      "css": ".ds-toggle{min-height:44px;padding:0 16px;border:1px solid #3a3129;border-radius:9999px;background:transparent;color:#b5a797;font:600 14px 'Sofia Sans Variable',system-ui,sans-serif}.ds-toggle[aria-pressed=true]{border-color:#f3eadf;color:#f3eadf}.ds-toggle:focus-visible{outline:2px solid #f3eadf;outline-offset:2px}"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Rack field with seam border; alert border when invalid.",
+      "html": "<input class=\"ds-input\" placeholder=\"What was it for?\">",
+      "css": ".ds-input{height:48px;padding:0 16px;border:1px solid #3a3129;border-radius:12px;background:#26201b;color:#f3eadf;caret-color:#f3eadf;font:400 16px 'Sofia Sans Variable',system-ui,sans-serif}.ds-input::placeholder{color:#9a8c7d}.ds-input:focus-visible{outline:2px solid #f3eadf;outline-offset:2px}.ds-input[aria-invalid=true]{border-color:#ff6f61}"
+    },
+    {
+      "name": "Ticket Chip",
+      "kind": "custom",
+      "refersTo": "ticket-chip",
+      "description": "Category fare ticket with notched edges, 3 across.",
+      "html": "<button class=\"ds-ticket\" style=\"background:#f6a9b6\"><span class=\"ds-ticket-e\" aria-hidden=\"true\">🍜</span><span class=\"ds-ticket-n\">Food</span></button>",
+      "css": ".ds-ticket{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;width:112px;height:56px;padding:0 12px;border:0;border-radius:6px;color:#1a1512;text-align:left;transition:transform 150ms ease-out;mask:radial-gradient(6px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(6px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}.ds-ticket:active{transform:scale(.96)}.ds-ticket:focus-visible{outline:2px solid #f3eadf;outline-offset:2px}.ds-ticket-e{font-size:13px;line-height:1}.ds-ticket-n{font:600 16px/1.25 'Sofia Sans Condensed Variable','Sofia Sans Variable',sans-serif}"
+    },
+    {
+      "name": "Paper Stub",
+      "kind": "card",
+      "refersTo": "paper-stub",
+      "description": "Perforated paper card for the payment being sorted; hover previews the punch.",
+      "html": "<article class=\"ds-stub\"><span class=\"ds-stub-hole\"></span><p class=\"ds-stub-meta\">Paid to</p><h2 class=\"ds-stub-payee\">Swiggy</h2><p class=\"ds-stub-amt\">₹482<span>.00</span></p><p class=\"ds-stub-meta\">Card ••4321 · Today, 13:05</p></article>",
+      "css": ".ds-stub{position:relative;width:320px;padding:24px 20px 20px;border-radius:0 0 16px 16px;background:#f3eadf;color:#1a1512;transition:background-color 200ms;mask:radial-gradient(5px at 50% 0,#0000 97%,#000) 0 0/14px 100% repeat-x}.ds-stub:hover{background:#f6a9b6}.ds-stub-hole{position:absolute;right:20px;top:24px;width:28px;height:28px;border-radius:50%;background:#1a1512;transform:scale(0);transition:transform 200ms ease-out}.ds-stub:hover .ds-stub-hole{transform:scale(1)}.ds-stub-meta{margin:0;font:400 14px 'Sofia Sans Variable',system-ui,sans-serif;color:#6b5d50}.ds-stub-payee{margin:2px 0 16px;font:700 20px/1.25 'Sofia Sans Variable',system-ui,sans-serif}.ds-stub-amt{margin:0 0 16px;font:800 64px/1 'Sofia Sans Condensed Variable','Sofia Sans Variable',sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.ds-stub-amt span{font-size:.38em;font-weight:700;vertical-align:.9em}"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "Fixed three-tab bar with paper count badge; authored 1.75-stroke icons.",
+      "html": "<nav class=\"ds-tabs\"><button class=\"ds-tab\" aria-current=\"page\"><span class=\"ds-tab-i\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 13h5l1.5 3h5l1.5-3h5\"/><path d=\"M5 5h14l2 8v6H3v-6z\"/></svg><b class=\"ds-badge\">7</b></span>Inbox</button><button class=\"ds-tab\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Add cash</button><button class=\"ds-tab\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"><path d=\"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01\"/></svg>Transactions</button></nav>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(3,1fr);width:390px;background:#1a1512;border-top:1px solid #3a3129}.ds-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:64px;border:0;background:none;color:#9a8c7d;font:600 12px 'Sofia Sans Variable',system-ui,sans-serif}.ds-tab[aria-current=page]{color:#f3eadf}.ds-tab:focus-visible{outline:2px solid #f3eadf;outline-offset:-2px}.ds-tab-i{position:relative}.ds-badge{position:absolute;right:-12px;top:-6px;min-width:20px;padding:0 6px;border-radius:9999px;background:#f3eadf;color:#1a1512;font:700 12px/20px 'Sofia Sans Condensed Variable','Sofia Sans Variable',sans-serif;text-align:center}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Conductor's Ticket Roll",
+    "overview": "A bus conductor's satchel, opened at night. The ground is warm leather-dark, the tray is a tin rack, and the only bright things are paper: the stub in hand and twelve colour-coded fare tickets. Confirming a payment punches its ticket. The app is dark-only, mobile-first (390px, one thumb), and dense the way a working tool is dense, with nothing to admire and everything within reach.\n\nPaper is the light source. Depth comes from paper sitting on a dark ground, never from shadow, gradient, glass, or glow. Numbers are printed like fares: heavy condensed numerals, paise raised and small.",
+    "keyCharacteristics": [
+      "Warm near-black ground, paper-cream foreground, twelve light ticket colours reserved for categories.",
+      "Ticket silhouettes made with CSS masks: notched short edges on chips, a perforated top edge on stubs.",
+      "Sofia Sans for words, Sofia Sans Condensed for money, tabular figures everywhere.",
+      "One signature motion, the punch; everything else is instant or a 150ms press."
+    ],
+    "rules": [
+      {
+        "name": "The Ticket Exclusivity Rule",
+        "body": "The twelve ticket hexes mean \"category\" and nothing else. Never use one for credit, focus, selection, badges, status, or decoration. Credit is credit-ink, focus/caret/selection/badge is paper, error is alert.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paper Is Light Rule",
+        "body": "Only paper-coloured surfaces (stub, ticket chips, primary button, toast) are bright. Text on them is ink; text on dark is paper, muted, or dim.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fare Print Rule",
+        "body": "Every money value uses the condensed face with tabular figures; words never do, except category names on ticket chips.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Over Leather Rule",
+        "body": "Lift is expressed by lightness, never shadow, gradient, blur, or glow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** reserve the twelve ticket colours for categories, and add a new category's colour to the ticket map rather than inline.",
+      "**Do** put money in the condensed face, 700-800, tabular, with small raised paise on hero amounts.",
+      "**Do** use paper (2px outline, 2px offset) for every focus ring, and paper for caret and selection.",
+      "**Do** keep decisions in the bottom thumb zone and every target at least 44px.",
+      "**Do** draw UI icons as inline SVG at 1.75 stroke with round caps; category emoji are user data, shown only inside category contexts."
+    ],
+    "donts": [
+      "**Don't** use a ticket colour for credit, status, focus, badges, or decoration.",
+      "**Don't** add shadows, gradients, glass, blur, or glow; depth is paper on dark.",
+      "**Don't** set money in the regular Sofia Sans, or words in the condensed face outside ticket chips.",
+      "**Don't** add motion beyond the punch, the stub rise, and the 150ms press, and never bypass the reduced-motion rule.",
+      "**Don't** use emoji as UI icons."
+    ]
+  }
+}
