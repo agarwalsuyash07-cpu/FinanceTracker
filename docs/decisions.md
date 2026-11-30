@@ -51,6 +51,9 @@ card + amount + `last_charged` that has no linked charge that day.
 - shortcut: T1/T2 date comes from `received_at`; an email delayed past midnight lands on the next day. Upgrade if it shows up.
 - Subscription cycle is always `monthly` from T4; yearly mandates need a manual edit.
 
+**Project.** Supabase `finance-tracker`, ref `nvwxqmykyotmwfsdvvim`, region ap-south-1 (Mumbai), free plan.
+Free plan allows 2 active projects; this + `study-tracker` uses both.
+
 **Open flags.**
 - Free-tier pausing after ~7 days idle: unsure whether Edge Function calls count. Plan: daily heartbeat from Apps Script (M2).
 - `SUPABASE_SERVICE_ROLE_KEY` env name: still injected on current projects as far as I know; confirm on deploy.
