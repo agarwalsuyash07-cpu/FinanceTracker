@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@import "@fontsource-variable/sofia-sans";
+@import "@fontsource-variable/sofia-sans-condensed";
+
+@theme {
+  --color-satchel: #1a1512;
+  --color-rack: #26201b;
+  --color-seam: #3a3129;
+  --color-paper: #f3eadf;
+  --color-muted: #b5a797;
+  --color-dim: #9a8c7d;
+  --color-ink: #1a1512;
+  --color-ink-soft: #6b5d50;
+  --color-credit: #9be0a0;
+  --color-credit-ink: #1e6b35;
+  --color-alert: #f28b82;
+  --color-punch: #f6e27a;
+  --font-sans: "Sofia Sans Variable", system-ui, sans-serif;
+  --font-num: "Sofia Sans Condensed Variable", "Sofia Sans Variable", sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-satchel);
+  color: var(--color-paper);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+::selection {
+  background: var(--color-punch);
+  color: var(--color-ink);
+}
+
+input,
+textarea {
+  caret-color: var(--color-punch);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-punch);
+  outline-offset: 2px;
+}
+
+/* Fare ticket: half-circle notches on both short edges. */
+.ticket {
+  mask:
+    radial-gradient(6px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(6px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+
+/* Torn-off stub: perforation bites along the top edge. */
+.perforated {
+  mask: radial-gradient(5px at 50% 0, #0000 97%, #000) 0 0 / 14px 100% repeat-x;
+}
+
+/* Next stub rises into place after a punch. */
+@keyframes rise {
+  from {
+    transform: translateY(16px);
+  }
+}
+.rise {
+  animation: rise 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

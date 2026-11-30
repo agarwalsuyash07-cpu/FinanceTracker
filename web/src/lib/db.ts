@@ -1,0 +1,99 @@
+import { monthRange } from "./dates";
+import { supabase } from "./supabase";
+
+export type Category = { id: number; name: string; emoji: string | null; sort: number };
+export type Account = { id: number; name: string; type: "savings" | "credit_card" | "cash"; last4: string | null };
+export type Txn = {
+  id: number;
+  account_id: number;
+  direction: "debit" | "credit";
+  amount_paise: number;
+  my_share_paise: number;
+  occurred_at: string;
+  payee: string | null;
+  vpa_masked: string | null;
+  category_id: number | null;
+  note: string | null;
+  status: "pending" | "confirmed";
+  source: "email" | "manual";
+  is_transfer: boolean;
+  subscription_id: number | null;
+};
+export type TxnPatch = Partial<Omit<Txn, "id" | "source" | "subscription_id">>;
+
+const COLS =
+  "id,account_id,direction,amount_paise,my_share_paise,occurred_at,payee,vpa_masked,category_id,note,status,source,is_transfer,subscription_id";
+
+function must<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data as T;
+}
+
+export async function loadRefs() {
+  const [c, a] = await Promise.all([
+    supabase.from("categories").select("id,name,emoji,sort").order("sort"),
+    supabase.from("accounts").select("id,name,type,last4").order("id"),
+  ]);
+  return { categories: must(c) as Category[], accounts: must(a) as Account[] };
+}
+
+export async function loadPending(): Promise<Txn[]> {
+  return must(await supabase.from("transactions").select(COLS).eq("status", "pending").order("occurred_at", { ascending: false }));
+}
+
+// "Always" saves a payee rule and confirms every other pending payment from that payee.
+export async function confirmTxn(t: Txn, categoryId: number, opts: { note: string | null; myShare: number; always: boolean }) {
+  must(
+    await supabase.from("transactions")
+      .update({ category_id: categoryId, status: "confirmed", note: opts.note, my_share_paise: opts.myShare })
+      .eq("id", t.id),
+  );
+  if (opts.always && t.payee) {
+    must(await supabase.from("payee_rules").upsert({ match_text: t.payee, category_id: categoryId }, { onConflict: "match_text" }));
+    must(
+      await supabase.from("transactions").update({ category_id: categoryId, status: "confirmed" })
+        .eq("status", "pending").eq("payee", t.payee),
+    );
+  }
+}
+
+export async function addCash(amountPaise: number, categoryId: number, note: string | null, cashAccountId: number) {
+  must(
+    await supabase.from("transactions").insert({
+      account_id: cashAccountId,
+      direction: "debit",
+      amount_paise: amountPaise,
+      occurred_at: new Date().toISOString(),
+      category_id: categoryId,
+      note,
+      status: "confirmed",
+      source: "manual",
+    }),
+  );
+}
+
+// Search spans all months; otherwise the list is one IST month.
+export async function loadTxns(f: { month: string; categoryId: number | null; accountId: number | null; q: string }): Promise<Txn[]> {
+  let qb = supabase.from("transactions").select(COLS).order("occurred_at", { ascending: false });
+  const q = f.q.replace(/["\\,()]/g, " ").trim();
+  if (q) qb = qb.or(`payee.ilike."%${q}%",note.ilike."%${q}%"`);
+  else {
+    const [from, to] = monthRange(f.month);
+    qb = qb.gte("occurred_at", from).lt("occurred_at", to);
+  }
+  if (f.categoryId) qb = qb.eq("category_id", f.categoryId);
+  if (f.accountId) qb = qb.eq("account_id", f.accountId);
+  return must(await qb.limit(1000));
+}
+
+export async function updateTxn(id: number, patch: TxnPatch) {
+  must(await supabase.from("transactions").update(patch).eq("id", id));
+}
+
+export async function deleteTxn(id: number) {
+  must(await supabase.from("transactions").delete().eq("id", id));
+}
+
+// Spent = my share of debits that aren't transfers.
+export const spent = (txns: Txn[]) =>
+  txns.reduce((s, t) => (t.direction === "debit" && !t.is_transfer ? s + t.my_share_paise : s), 0);
