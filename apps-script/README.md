@@ -21,7 +21,8 @@ Runs as you inside your Google account: no OAuth app, no refresh tokens to expir
 
 ## What it does
 
-- `run` (every 10 min): searches `from:alerts@hdfcbank.bank.in -label:fin/done after:2026/10/31`, POSTs each message, labels it on HTTP 200.
+- `run` (every 10 min): syncs alerts, then on its first run after 22:00 IST asks the server for the 10 pm push (once a day, via Script Property `REMINDED_ON`).
+  Sync searches `from:alerts@hdfcbank.bank.in -label:fin/done after:2026/10/31`, POSTs each message, labels it on HTTP 200.
   - 5xx: stops and retries next run. 4xx: skips that email this run and leaves it unlabelled. 401: fails loudly (secret mismatch).
 - `heartbeat` (daily ~9:00 IST): `{"ping": true}` runs a real DB query so the free-tier project doesn't pause as idle.
   If it fails, Apps Script emails you: that's your early warning that Supabase is paused or down.

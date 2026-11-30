@@ -5,10 +5,16 @@ const QUERY = 'from:alerts@hdfcbank.bank.in -label:fin/done after:2026/10/31';
 const LABEL = 'fin/done';
 const TIME_BUDGET_MS = 4.5 * 60 * 1000; // Apps Script kills a run at 6 min; the next trigger continues.
 
-// Every 10 min: send unlabelled alerts; label each one only after HTTP 200.
+// Every 10 min: send new alerts, then the 10 pm reminder once a day.
 function run() {
-  const started = Date.now();
   const cfg = config_();
+  sync_(cfg);
+  remindIfDue_(cfg);
+}
+
+// Sends unlabelled alerts; labels each one only after HTTP 200.
+function sync_(cfg) {
+  const started = Date.now();
   const labelId = labelId_();
   const failed = new Set();
   let sent = 0;
@@ -35,6 +41,19 @@ function run() {
     }
   }
   console.log(`sent=${sent} failed=${failed.size}`);
+}
+
+// First run after 22:00 IST asks the server to push tonight's reminder; a failure retries next run until midnight.
+function remindIfDue_(cfg) {
+  const now = new Date();
+  if (Number(Utilities.formatDate(now, 'Asia/Kolkata', 'H')) < 22) return;
+  const day = Utilities.formatDate(now, 'Asia/Kolkata', 'yyyy-MM-dd');
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('REMINDED_ON') === day) return;
+  const res = post_(cfg, { remind: true });
+  if (res.getResponseCode() !== 200) return console.warn(`Remind ${res.getResponseCode()}: ${res.getContentText().slice(0, 300)}`);
+  props.setProperty('REMINDED_ON', day);
+  console.log(`remind: ${res.getContentText()}`);
 }
 
 // Daily: real DB query so the free-tier project isn't paused as idle. Failure → Apps Script emails you.

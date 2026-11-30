@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BudgetLine } from "../components/BudgetLine";
 import { EditSheet } from "../components/EditSheet";
 import { PlusIcon } from "../components/Icons";
+import { ReminderPrompt } from "../components/ReminderPrompt";
 import { SortSheet } from "../components/SortSheet";
 import { TxnRow } from "../components/TxnRow";
 import { dayLabel } from "../lib/dates";
@@ -77,6 +78,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash }: {
             )}
           </div>
           <BudgetLine categories={categories} />
+          <ReminderPrompt />
 
           {view.leftovers.map(([day, list]) => (
             <section key={day} aria-label={`Left from ${dayLabel(day)}`} className="mt-4">

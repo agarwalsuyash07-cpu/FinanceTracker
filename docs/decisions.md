@@ -143,5 +143,14 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **Spent** = my share of debits that aren't transfers, from 1 Dec (tracked) only. Card spends count on the day made; money in never reduces spending.
 - **Projection** (web/src/lib/budget.ts, unit-tested): average per elapsed IST day × days left, plus active subscriptions whose `next_due` is later this month, walked day by day to find the run-out date.
 - **Early estimate**: days 1–4 show the projection muted with no over-budget alarm (on Budget or the Inbox line), since one big day swings it. No "last month" until January (December is the first tracked month).
-- **Warnings (in-app)**: Budget shows red bar/amounts at ≥80% and over; Inbox shows one line when the month is projected over budget (after day 4) or a category passes 80% of its limit. Push reminders remain future work.
+- **Warnings (in-app)**: Budget shows red bar/amounts at ≥80% and over; Inbox shows one line when the month is projected over budget (after day 4) or a category passes 80% of its limit. The 10 pm push carries the same warning (see Push).
 - **Tabs final**: Inbox · Budget · Who owes me · Transactions.
+
+## 2026-12-01 — Push: the 10 pm reminder
+
+- **One push a night, budget warning inside it** (user picked this over instant alerts). Title "N payments to sort" with the budget warning as the body; "Budget" when nothing is left to sort but a warning stands; **nothing on a quiet night**.
+- **Trigger**: Apps Script `run` (already every 10 min) posts `{remind:true}` on its first run after 22:00 IST; Script Property `REMINDED_ON` makes it once a day, retrying until midnight on failure. No pg_cron/pg_net, no secret in the database.
+- **Sender**: the `ingest` Edge Function (same secret check) builds the message (`remind.ts`, unit-tested; pace maths mirrors web/src/lib/budget.ts) and sends Web Push with `jsr:@negrel/webpush` (WebCrypto, no Node shims). Dead subscriptions (404/410) are deleted.
+- **Keys**: VAPID pair generated locally; private half is the `VAPID_KEYS` secret (base64 JWK JSON, gitignored `.env`); public half is in web/src/lib/push.ts. JWT `sub` is the app URL, not an email.
+- **Device**: `push_subscriptions(endpoint, p256dh, auth)`, owner-only RLS. The Inbox shows a "Turn on" prompt until enabled (iOS asks for permission only from a tap, and only in the home-screen app); the app re-saves the subscription on each open in case it rotated. Turning off = iPhone Settings → Notifications.
+- **Service worker**: `public/push-sw.js` imported into the Workbox SW; tapping the notification focuses or opens the app.

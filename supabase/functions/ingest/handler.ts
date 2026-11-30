@@ -7,6 +7,7 @@ export type Deps = {
   ingest: (e: Email, parsed: Parsed | null, error: string | null) => Promise<unknown>;
   listReparse: () => Promise<Email[]>;
   ping: () => Promise<number>;
+  remind: () => Promise<unknown>;
 };
 
 const json = (data: unknown, status = 200) =>
@@ -52,6 +53,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   try {
     // Daily heartbeat from Apps Script: a real DB query so the free-tier project isn't paused as idle.
     if (body?.ping === true) return json({ ok: true, raw_emails: await deps.ping() });
+    if (body?.remind === true) return json(await deps.remind()); // Apps Script, first run after 22:00 IST
+
     if (body?.reparse === true) {
       const emails = await deps.listReparse();
       const results = [];

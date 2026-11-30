@@ -10,6 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "apple-touch-icon-180x180.png"],
+      workbox: { importScripts: ["push-sw.js"] },
       manifest: {
         name: "Finance Tracker",
         short_name: "Finance",
