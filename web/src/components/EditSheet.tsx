@@ -116,7 +116,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
           <input value={note} maxLength={140} onChange={(e) => setNote(e.target.value)} placeholder="Optional" className={field} />
         </Label>
         <label className="flex min-h-11 items-center gap-3 text-[15px]">
-          <input type="checkbox" checked={transfer} onChange={(e) => setTransfer(e.target.checked)} className="size-5 accent-[var(--color-punch)]" />
+          <input type="checkbox" checked={transfer} onChange={(e) => setTransfer(e.target.checked)} className="size-5 accent-[var(--color-paper)]" />
           Transfer between my accounts, not spending
         </label>
 

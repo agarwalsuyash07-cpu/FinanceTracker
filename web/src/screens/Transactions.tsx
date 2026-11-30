@@ -101,7 +101,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
         <div className="px-4 pt-10">
           <p className="text-[17px] font-semibold">{q ? `Nothing matches “${q}”.` : `No transactions in ${monthLabel(month)}${filtered ? " with these filters" : ""}.`}</p>
           {filtered && (
-            <button type="button" onClick={() => { setSearch(""); setCategoryId(null); setAccountId(null); }} className="mt-3 min-h-11 font-semibold text-punch">
+            <button type="button" onClick={() => { setSearch(""); setCategoryId(null); setAccountId(null); }} className="mt-3 min-h-11 font-semibold text-paper underline underline-offset-4">
               Clear filters
             </button>
           )}
@@ -137,7 +137,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className={`block font-num text-[18px] font-bold ${credit ? "text-credit" : t.is_transfer ? "text-dim" : ""}`}>
+                        <span className={`block font-num text-[18px] font-bold ${t.is_transfer ? "text-dim" : ""}`}>
                           {credit && "+"}
                           {formatINR(t.amount_paise)}
                         </span>

@@ -94,7 +94,7 @@ function TabButton({ label, active, onClick, badge, children }: {
       <span className="relative">
         {children}
         {badge ? (
-          <span className="absolute -right-3 -top-1.5 min-w-5 rounded-full bg-punch px-1.5 text-center font-num text-[12px] font-bold leading-5 text-ink">
+          <span className="absolute -right-3 -top-1.5 min-w-5 rounded-full bg-paper px-1.5 text-center font-num text-[12px] font-bold leading-5 text-ink">
             {badge > 99 ? "99+" : badge}
           </span>
         ) : null}

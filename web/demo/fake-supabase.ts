@@ -26,13 +26,15 @@ const tables: Record<string, Record<string, unknown>[]> = {
 };
 
 function query(table: string) {
-  const filters: [string, unknown][] = [];
+  const tests: ((r: Record<string, unknown>) => boolean)[] = [];
   const q = {
-    select: () => q, order: () => q, limit: () => q, gte: () => q, lt: () => q, or: () => q,
+    select: () => q, order: () => q, limit: () => q, or: () => q,
     update: () => q, upsert: () => q, insert: () => q, delete: () => q,
-    eq: (k: string, v: unknown) => (filters.push([k, v]), q),
+    eq: (k: string, v: unknown) => (tests.push((r) => r[k] === v), q),
+    gte: (k: string, v: string) => (tests.push((r) => String(r[k]) >= v), q),
+    lt: (k: string, v: string) => (tests.push((r) => String(r[k]) < v), q),
     then: (res: (r: { data: unknown; error: null }) => void) =>
-      res({ data: (tables[table] ?? []).filter((r) => filters.every(([k, v]) => r[k] === v)), error: null }),
+      res({ data: (tables[table] ?? []).filter((r) => tests.every((t) => t(r))), error: null }),
   };
   return q;
 }

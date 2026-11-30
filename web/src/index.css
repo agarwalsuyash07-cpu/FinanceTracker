@@ -11,10 +11,8 @@
   --color-dim: #9a8c7d;
   --color-ink: #1a1512;
   --color-ink-soft: #6b5d50;
-  --color-credit: #9be0a0;
   --color-credit-ink: #1e6b35;
-  --color-alert: #f28b82;
-  --color-punch: #f6e27a;
+  --color-alert: #ff6f61;
   --font-sans: "Sofia Sans Variable", system-ui, sans-serif;
   --font-num: "Sofia Sans Condensed Variable", "Sofia Sans Variable", sans-serif;
 }
@@ -38,17 +36,17 @@ body {
 }
 
 ::selection {
-  background: var(--color-punch);
+  background: var(--color-paper);
   color: var(--color-ink);
 }
 
 input,
 textarea {
-  caret-color: var(--color-punch);
+  caret-color: var(--color-paper);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-punch);
+  outline: 2px solid var(--color-paper);
   outline-offset: 2px;
 }
 

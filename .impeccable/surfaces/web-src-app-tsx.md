@@ -15,4 +15,4 @@ STORY: Suyash opens the app, sees the newest unsorted payment as a paper stub, t
 FIRST VIEWPORT: Inbox. Top: title and count left. Middle: one paper stub (perforated top edge) with amount in large condensed numerals, payee, account, time; note/split/always controls under it. Bottom thumb zone: 3×4 grid of ticket-coloured category chips. Tab bar below: Inbox, Add, Transactions.
 FORM: Conductor's ticket roll, #1 on my ordered list (pick card). seed:5779d6e3def980b7
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
-Signature interaction: the punch — chip tap cuts a hole in the stub (mask scale-in, ~180ms ease-out), stub tints to the ticket colour, slides up and away; reduced motion = instant swap.
+Signature interaction: the punch — chip tap scales in a satchel-coloured disc that reads as a hole through the stub (200ms ease-out), the stub tints to the ticket colour, then the next stub rises (240ms); reduced motion = instant swap via the global duration rule.

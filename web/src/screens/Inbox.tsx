@@ -90,7 +90,10 @@ export function Inbox({ categories, accounts, onCount, onAddCash, notify }: {
 
   return (
     <section className="flex flex-1 flex-col">
-      <h1 className="px-4 pt-3 text-[28px] font-bold leading-tight">Inbox</h1>
+      <h1 className="flex items-baseline gap-2 px-4 pt-3 text-[28px] font-bold leading-tight">
+        Inbox
+        <span className="font-num text-[22px] font-semibold text-dim">{queue.length} to sort</span>
+      </h1>
 
       <article
         key={t.id}
@@ -127,7 +130,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash, notify }: {
             checked={always}
             disabled={!t.payee}
             onChange={(e) => setAlways(e.target.checked)}
-            className="size-5 accent-[var(--color-punch)]"
+            className="size-5 accent-[var(--color-paper)]"
           />
           Always for this payee
         </label>
@@ -171,7 +174,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash, notify }: {
       {error && <p role="alert" className="mx-4 mt-2 text-[14px] text-alert">{error}</p>}
 
       <div className="mx-4 mt-1 flex min-h-11 items-center justify-between text-[14px] text-muted">
-        <span>{queue.length > 1 ? `${queue.length - 1} more to sort` : "Last one"}</span>
+        <span>{queue.length > 1 ? "Up next" : "Last one"}</span>
         {queue.length > 1 && (
           <button type="button" onClick={later} className="min-h-11 px-2 font-semibold text-paper">
             Later
@@ -191,7 +194,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash, notify }: {
               className="flex min-h-11 w-full items-center gap-3 border-t border-seam text-left"
             >
               <span className="min-w-0 flex-1 truncate text-[15px] text-muted">{n.payee ?? "Unknown payee"}</span>
-              <span className={`font-num text-[17px] font-bold ${n.direction === "credit" ? "text-credit" : "text-paper"}`}>
+              <span className={`font-num text-[17px] font-bold text-paper`}>
                 {n.direction === "credit" && "+"}
                 {formatINR(n.amount_paise)}
               </span>

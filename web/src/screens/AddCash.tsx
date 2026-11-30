@@ -67,9 +67,12 @@ export function AddCash({ categories, cash, notify }: { categories: Category[]; 
   return (
     <section className="flex flex-1 flex-col">
       <h1 className="px-4 pt-3 text-[28px] font-bold leading-tight">Add cash</h1>
-      <p className="mt-auto px-4 pb-2 text-right font-num font-extrabold leading-none tracking-[-0.02em]" aria-live="polite">
-        <span className={`text-[72px] ${amount ? "text-paper" : "text-dim"}`}>₹{typed(amount)}</span>
-      </p>
+      <div className="perforated mx-4 mt-auto rounded-b-2xl bg-paper px-5 pb-4 pt-6 text-ink">
+        <p className="text-[14px] text-ink-soft">Paid in cash</p>
+        <p className="mt-2 text-right font-num font-extrabold leading-none tracking-[-0.02em]" aria-live="polite">
+          <span className={`text-[64px] ${amount ? "" : "text-ink-soft"}`}>₹{typed(amount)}</span>
+        </p>
+      </div>
       <div className="grid grid-cols-3 gap-2 px-4 pt-4">
         {KEYS.map((k) => (
           <button
