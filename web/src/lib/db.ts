@@ -1,5 +1,6 @@
 import { istDayKey, monthRange } from "./dates";
 import { TRACK_FROM } from "./inbox";
+import type { Owed } from "./owed";
 import { supabase } from "./supabase";
 
 export type Category = { id: number; name: string; emoji: string | null; sort: number; kind: "spend" | "income" };
@@ -104,6 +105,32 @@ export async function updateTxn(id: number, patch: TxnPatch) {
 // Removes a duplicate; its bank email stays in raw_emails, so nothing is lost.
 export async function deleteTxn(id: number) {
   must(await supabase.from("transactions").delete().eq("id", id));
+}
+
+const OWED_COLS = "id,transaction_id,person,amount_paise,settled_txn_id,settled_at,created_at";
+
+// All debts plus every tracked transaction marked split (some may still need names).
+export async function loadOwedData(): Promise<{ owed: Owed[]; splits: Txn[] }> {
+  const [o, t] = await Promise.all([
+    supabase.from("owed").select(OWED_COLS).order("created_at"),
+    supabase.from("transactions").select(COLS).eq("is_split", true).gte("occurred_at", istStart(TRACK_FROM))
+      .order("occurred_at", { ascending: false }),
+  ]);
+  return { owed: must(o), splits: must(t) };
+}
+
+export async function loadOpenOwed(): Promise<Owed[]> {
+  return must(await supabase.from("owed").select(OWED_COLS).is("settled_at", null));
+}
+
+// Replaces the open debts on one transaction; the DB recomputes my share and rejects over-assigning.
+export async function setSplit(txnId: number, people: { person: string; amount_paise: number }[]) {
+  must(await supabase.rpc("set_split", { p_txn: txnId, p_people: people }));
+}
+
+// creditTxnId = the payment that repaid them; null when paid back in cash.
+export async function settleOwed(ids: number[], creditTxnId: number | null) {
+  must(await supabase.from("owed").update({ settled_at: new Date().toISOString(), settled_txn_id: creditTxnId }).in("id", ids));
 }
 
 // Spent = my share of debits that aren't transfers.

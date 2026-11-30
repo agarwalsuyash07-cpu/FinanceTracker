@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useState } from "react";
+import { AssignSheet } from "../components/AssignSheet";
+import { TxnRow } from "../components/TxnRow";
+import { dayLabel, istDayKey } from "../lib/dates";
+import { type Account, type Category, loadOwedData, settleOwed, type Txn } from "../lib/db";
+import { formatINR, signedINR } from "../lib/money";
+import { type Owed as OwedRow, openByPerson } from "../lib/owed";
+
+// Who owes me: splits waiting for names, open debts per person, then what's been paid back.
+export function Owed({ categories, accounts, notify }: { categories: Category[]; accounts: Account[]; notify: (m: string) => void }) {
+  const [data, setData] = useState<{ owed: OwedRow[]; splits: Txn[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState<Txn | null>(null);
+  const [openPerson, setOpenPerson] = useState<string | null>(null);
+  const [showSettled, setShowSettled] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const reload = useCallback(() => {
+    loadOwedData()
+      .then((d) => {
+        setData(d);
+        setError(null);
+      })
+      .catch(() => setError("Couldn't load who owes you. Check your connection."));
+  }, []);
+  useEffect(reload, [reload]);
+
+  if (error) return <p role="alert" className="px-4 pt-16 text-[16px] text-alert">{error}</p>;
+  if (!data) return <div aria-busy className="mx-4 mt-16 h-24 rounded-xl bg-rack" />;
+
+  const txnById = new Map(data.splits.map((t) => [t.id, t]));
+  const needNames = data.splits.filter((t) => !data.owed.some((o) => o.transaction_id === t.id));
+  const people = openByPerson(data.owed);
+  const totalOpen = people.reduce((s, p) => s + p.total, 0);
+  const settled = data.owed.filter((o) => o.settled_at).sort((a, b) => b.settled_at!.localeCompare(a.settled_at!));
+  const names = [...new Set(data.owed.map((o) => o.person.trim()))];
+
+  async function cash(items: OwedRow[], who: string) {
+    setBusy(true);
+    try {
+      await settleOwed(items.map((o) => o.id), null);
+      notify(`Marked ${formatINR(items.reduce((s, o) => s + o.amount_paise, 0))} from ${who} as paid in cash`);
+      reload();
+    } catch {
+      notify("Couldn't save. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const what = (o: OwedRow) => {
+    const t = txnById.get(o.transaction_id);
+    return t ? `${t.payee ?? "Cash"}, ${dayLabel(istDayKey(t.occurred_at))}` : "Earlier payment";
+  };
+
+  return (
+    <section className="flex flex-1 flex-col">
+      <div className="px-4 pt-3">
+        <h1 className="text-[28px] font-bold leading-tight">Who owes me</h1>
+        <p className="mt-2">
+          <span className="block text-[13px] text-dim">Owed to you</span>
+          <span className="font-num text-[30px] font-extrabold leading-tight text-in">{signedINR(totalOpen, "in")}</span>
+        </p>
+      </div>
+
+      {needNames.length > 0 && (
+        <section aria-label="Split, add who owes" className="mt-4">
+          <h2 className="border-b border-seam px-4 py-2 text-[13px] font-semibold text-alert">Split, add who owes</h2>
+          <ul>
+            {needNames.map((t) => (
+              <li key={t.id}>
+                <TxnRow t={t} category={categories.find((c) => c.id === t.category_id)} account={accounts.find((a) => a.id === t.account_id)} onClick={() => setAssigning(t)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-label="Open" className="mt-4">
+        <h2 className="border-b border-seam px-4 py-2 text-[13px] font-semibold text-muted">Open</h2>
+        {people.length === 0 ? (
+          <p className="px-4 pt-6 text-[16px] text-muted">Nobody owes you right now. Mark a payment as Split while sorting, then add who owes here.</p>
+        ) : (
+          <ul>
+            {people.map((p) => {
+              const expanded = openPerson === p.person;
+              return (
+                <li key={p.person} className="border-b border-seam">
+                  <button type="button" aria-expanded={expanded} onClick={() => setOpenPerson(expanded ? null : p.person)} className="flex min-h-16 w-full items-center justify-between px-4 text-left">
+                    <span>
+                      <span className="block text-[17px] font-semibold">{p.person}</span>
+                      <span className="text-[14px] text-dim">{p.items.length === 1 ? "1 payment" : `${p.items.length} payments`}</span>
+                    </span>
+                    <span className="font-num text-[20px] font-bold text-in">{signedINR(p.total, "in")}</span>
+                  </button>
+                  {expanded && (
+                    <div className="px-4 pb-3">
+                      <ul>
+                        {p.items.map((o) => (
+                          <li key={o.id} className="flex min-h-12 items-center gap-3 border-t border-seam">
+                            <button type="button" onClick={() => txnById.get(o.transaction_id) && setAssigning(txnById.get(o.transaction_id)!)} className="min-w-0 flex-1 truncate text-left text-[15px] text-muted">
+                              {what(o)}
+                            </button>
+                            <span className="font-num text-[16px] font-bold">{formatINR(o.amount_paise)}</span>
+                            <button type="button" disabled={busy} onClick={() => cash([o], p.person)} className="min-h-11 rounded-full border border-seam px-3 text-[13px] font-semibold disabled:opacity-40">
+                              Got it in cash
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      {p.items.length > 1 && (
+                        <button type="button" disabled={busy} onClick={() => cash(p.items, p.person)} className="mt-2 h-12 w-full rounded-xl bg-paper text-[16px] font-bold text-ink disabled:bg-rack disabled:text-dim">
+                          Got all {formatINR(p.total)} in cash
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {settled.length > 0 && (
+        <section aria-label="Paid back" className="mt-4">
+          <button type="button" aria-expanded={showSettled} onClick={() => setShowSettled(!showSettled)} className="min-h-11 px-4 text-[14px] font-semibold text-muted">
+            {showSettled ? "Hide paid back" : `Show paid back (${settled.length})`}
+          </button>
+          {showSettled && (
+            <ul>
+              {settled.map((o) => (
+                <li key={o.id} className="flex min-h-12 items-center gap-3 border-t border-seam px-4 text-[15px]">
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-semibold">{o.person}</span> <span className="text-dim">{what(o)}</span>
+                  </span>
+                  <span className="text-[13px] text-dim">{o.settled_txn_id ? "UPI" : "Cash"} {dayLabel(istDayKey(o.settled_at!))}</span>
+                  <span className="font-num font-bold text-dim">{formatINR(o.amount_paise)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {assigning && (
+        <AssignSheet
+          txn={assigning}
+          owed={data.owed.filter((o) => o.transaction_id === assigning.id)}
+          names={names}
+          onClose={() => setAssigning(null)}
+          onSaved={() => {
+            setAssigning(null);
+            reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}

@@ -26,6 +26,13 @@ export const ListIcon = () => (
     <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
   </svg>
 );
+export const PeopleIcon = () => (
+  <svg {...base}>
+    <circle cx="9" cy="8" r="3.25" />
+    <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
+    <path d="M15.5 5.2a3.25 3.25 0 0 1 0 5.6M17.5 14.4c1.6.6 2.7 2.2 3 4.6" />
+  </svg>
+);
 export const BackspaceIcon = () => (
   <svg {...base}>
     <path d="M9 5h11v14H9l-6-7z" />

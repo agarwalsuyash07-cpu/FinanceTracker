@@ -1,28 +1,13 @@
 // End-to-end: HTTP handler → parsers → ingest_email() on in-process Postgres (PGlite), no Docker.
 import { assertEquals, assertRejects } from "@std/assert";
-import { PGlite } from "@electric-sql/pglite";
 import { type Email, handle } from "../handler.ts";
 import { loadFixture } from "./fixtures.ts";
+import { freshDb, OWNER, STRANGER } from "./pg.ts";
 
 const SECRET = "test-secret";
-const OWNER = "11111111-1111-1111-1111-111111111111";
-const STRANGER = "22222222-2222-2222-2222-222222222222";
-
-// Minimal stand-ins for what Supabase provides: roles, auth.users, auth.uid().
-const PRELUDE = `
-  create role anon; create role authenticated; create role service_role;
-  create schema auth;
-  create table auth.users (id uuid primary key, email text);
-  create function auth.uid() returns uuid language sql stable
-    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-`;
 
 async function setup() {
-  const db = new PGlite();
-  await db.exec(PRELUDE);
-  const dir = new URL("../../../migrations/", import.meta.url);
-  const files = [...Deno.readDirSync(dir)].map((e) => e.name).filter((n) => n.endsWith(".sql")).sort();
-  for (const f of files) await db.exec(Deno.readTextFileSync(new URL(f, dir)));
+  const db = await freshDb();
   const deps = {
     secret: SECRET,
     ingest: async (e: Email, parsed: unknown, error: string | null) =>

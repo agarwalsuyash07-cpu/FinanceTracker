@@ -26,10 +26,20 @@ const tables: Record<string, Record<string, unknown>[]> = {
     [7, 2, "debit", 84950, "2026-11-27T13:10:00Z", "BOOK DEPOT", 8, "confirmed"],
     [8, 1, "debit", 21500, "2026-11-27T10:00:00Z", "FRESH MART", 2, "confirmed"],
     [9, 1, "debit", 30000, "2026-11-26T12:00:00Z", "PHOTOCOPY CENTRE", null, "pending"],
+    [10, 1, "debit", 90000, today("00:15"), "PIZZA PLACE", 1, "confirmed"],
+    [11, 3, "debit", 40000, today("00:18"), null, 3, "confirmed"],
   ].map(([id, account_id, direction, amount_paise, at, payee, category_id, status]) => ({
     id, account_id, direction, amount_paise, my_share_paise: amount_paise, occurred_at: iso(at as string), payee,
-    vpa_masked: null, category_id, note: id === 6 ? "Chai with the lab group" : null, status, source: id === 6 ? "manual" : "email",
-    is_transfer: false, is_split: id === 5, subscription_id: id === 4 ? 1 : null,
+    vpa_masked: null, category_id, note: id === 6 ? "Chai with the lab group" : null, status, source: id === 6 || id === 11 ? "manual" : "email",
+    is_transfer: false, is_split: [5, 10, 11].includes(id as number), subscription_id: id === 4 ? 1 : null,
+  })),
+  owed: [
+    [1, 5, "Rahul", 2000, null],
+    [2, 5, "Priya", 2000, today("00:30")],
+    [3, 10, "Roommate", 25000, null],
+    [4, 10, "Rahul", 30000, null],
+  ].map(([id, transaction_id, person, amount_paise, settled_at]) => ({
+    id, transaction_id, person, amount_paise, settled_txn_id: null, settled_at, created_at: today("00:16"),
   })),
 };
 
@@ -38,7 +48,9 @@ function query(table: string) {
   const q = {
     select: () => q, order: () => q, limit: () => q, or: () => q,
     update: () => q, upsert: () => q, insert: () => q, delete: () => q,
+    in: () => q,
     eq: (k: string, v: unknown) => (tests.push((r) => r[k] === v), q),
+    is: (k: string, v: unknown) => (tests.push((r) => r[k] === v), q),
     gte: (k: string, v: string) => (tests.push((r) => String(r[k]) >= v), q),
     lt: (k: string, v: string) => (tests.push((r) => String(r[k]) < v), q),
     then: (res: (r: { data: unknown; error: null }) => void) =>
@@ -50,6 +62,7 @@ function query(table: string) {
 const session = { user: { id: "demo" }, access_token: "demo" };
 export const supabase = {
   from: query,
+  rpc: async () => ({ data: null, error: null }),
   auth: {
     getSession: async () => ({ data: { session: location.hash === "#login" ? null : session } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fromIstInput, toIstInput } from "../lib/dates";
-import { type Account, type Category, deleteTxn, type Txn, updateTxn } from "../lib/db";
+import { type Account, type Category, deleteTxn, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { accountLabel } from "../lib/tickets";
 
@@ -29,6 +29,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
 
   useEffect(() => {
     ref.current?.showModal();
+    ref.current?.focus(); // start on the sheet, not its first button
   }, []);
 
   const credit = txn.direction === "credit";
@@ -47,12 +48,11 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
     }
   }
 
+  // my_share is kept by the database (amount − what others owe). Un-splitting clears open debts.
   const save = () =>
-    run(() =>
-      updateTxn(txn.id, {
+    run(async () => {
+      await updateTxn(txn.id, {
         amount_paise: amountP!,
-        // Owed amounts set my share in step 2; until then a changed amount resets it to the full amount.
-        my_share_paise: amountP === txn.amount_paise ? txn.my_share_paise : amountP!,
         payee: payee.trim() || null,
         category_id: Number(categoryId),
         status: "confirmed",
@@ -60,15 +60,17 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         occurred_at: fromIstInput(when),
         note: note.trim() || null,
         is_split: split,
-      })
-    );
+      });
+      if (txn.is_split && !split) await saveSplit(txn.id, []);
+    });
 
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       onClose={onClose}
       aria-labelledby="edit-title"
-      className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper backdrop:bg-black/60"
+      className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper outline-none backdrop:bg-black/60"
     >
       <form
         method="dialog"

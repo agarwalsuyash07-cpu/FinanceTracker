@@ -125,3 +125,13 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **Red/green**: −₹x in `--color-out` #ff6f61, +₹y in `--color-in` #5fd38d; on paper, #b3261e / #1e6b35. Transfers stay grey.
 - **Card payments** carry a "Card" tag; checking one = categorizing it. "Remove duplicate" deletes the row (its bank email is kept).
 - **Tabs**: Inbox · Transactions now; Budget and Who owes me are added in steps 2 and 3 (final order: Inbox · Budget · Who owes me · Transactions). Add cash opens from the Inbox "+ Cash" button.
+
+## 2026-12-01 — Step 2: Who owes me
+
+- **my_share is owned by the database**: triggers keep `my_share_paise = amount_paise − sum(owed.amount_paise)` on any owed insert/update/delete and on amount edits. The app never writes my_share; Budget (step 3) reads it.
+- **`set_split(txn, people jsonb)`** replaces a transaction's open debts atomically; settled debts stay; over-assigning fails the `my_share between 0 and amount` check, so nothing changes. Empty list = "not split after all" (clears the flag unless something was already paid back). Owner-only via RLS; anon has no execute.
+- **Settling**: `owed.settled_at` (new) + `settled_txn_id` (the repaying UPI credit, or null for cash).
+- **Repayment suggestions** appear in the sort sheet for money in: a person's whole open total or a single debt with the exact amount; names found in the sender name rank first. Accepting settles those debts and files the credit as Repayment.
+- **Equal split** rounds each other person down to the paisa; the remainder stays with you.
+- Names are free text with suggestions from past names; grouping is case-insensitive.
+- Tabs now: Inbox · Who owes me · Transactions (Budget joins in step 3 between Inbox and Who owes me).
