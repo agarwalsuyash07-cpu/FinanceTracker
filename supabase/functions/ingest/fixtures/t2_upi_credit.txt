@@ -1,0 +1,28 @@
+gmail_id: 1a22c99ac12c1a90
+received_at: 2026-11-30T13:16:37Z
+from: alerts@hdfcbank.bank.in
+subject: View: Account update for your HDFC Bank A/c
+---
+Dear Customer,
+
+Greetings from HDFC Bank!
+
+We're writing to inform you that Rs.80.00 has been successfully credited to your HDFC Bank account ending in 9966.
+
+Transaction Details:
+a. Date: 30-11-26
+b. Sender: SENDER NAME (VPA: *****************2612@okicici)
+c. UPI Reference No.: 633430374693
+
+Need Help?
+India (Toll-Free): 1800 258 6161
+International: 91 22 6160 6160
+Or, you can visit your nearest HDFC Bank branch.
+
+Thank you for banking with HDFC Bank.
+
+Warm Regards,
+HDFC Bank
+
+For more details on Service charges and Fees,  click here.
+© HDFC Bank

@@ -1,0 +1,45 @@
+gmail_id: 1a20e2a755752396
+received_at: 2026-11-24T15:26:32Z
+from: alerts@hdfcbank.bank.in
+subject: A payment was made using your Credit Card
+---
+Dear Customer,
+
+Greetings from HDFC Bank.
+
+We would like to inform you that Rs. 2399.00 has been debited from your HDFC Bank Credit Card ending 9565 towards ANTHROPIC* CLAUDE SUB on 24 Nov, 2026 at 20:56:22.
+
+To check your available balance, outstanding amount, or view recent transactions, you may use:
+* Mycards:https://mycards.hdfc.bank.in
+* WhatsApp Banking:https://hdfcbk.io/HDFCBK/K/DUvfZ20acT6
+
+Important Note: If you did not authorise this transaction, please act immediately. Your safety is our top priority, and we are here to help.
+
+What You Can Do:
+1. Report Unauthorised Transaction
+* Call HDFC Bank Helpline at 1800 258 6161
+* Submit the Online Dispute Form: Click Here
+* Email us at: cc.disputes@hdfc.bank.in
+2. Report Cyber Fraud
+* Visit: https://cybercrime.gov.in
+* Call the National Cyber Crime Helpline at 1930
+* File a complaint: https://cybercrime.gov.in/Webform/Crime_AuthoLogin.aspx
+3. Block Your Credit Card:
+Via NetBanking
+* Log in with your Customer ID and Password
+* Go to the 'Cards' tab
+* Select 'Request' > 'Credit Card Hotlisting'
+Via SMS
+* From your registered mobile number, type BLOCK CC 9565
+* Send it to 7308080808
+
+Need Help? Call us at 1800 1600 or 1800 2600 (Toll-free, across India)
+
+Thank you for banking with us.
+
+Warm Regards,
+HDFC Bank
+(This is a system-generated email.Please do not reply)
+
+For more details on Service charges and Fees,  click here.
+© HDFC Bank

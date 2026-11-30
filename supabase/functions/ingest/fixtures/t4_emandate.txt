@@ -1,0 +1,27 @@
+gmail_id: 1a20e2c6ae2cc324
+received_at: 2026-11-24T15:28:41Z
+from: alerts@hdfcbank.bank.in
+subject: View: Account update for your HDFC Bank A/c
+---
+Dear Customer,
+
+Greetings from HDFC Bank!
+
+Your Anthropic bill, set up through E-mandate (Auto payment), has been successfully paid using your HDFC Bank Credit Card ending 9565.
+
+Transaction Details:
+Amount: INR 2399.00
+Date: 24/11/2026
+Mandate ID: YiRGR5JMc7
+
+To manage your e-Mandates, please visit: https://merchantmandate.hdfc.bank.in
+
+For queries/to Block and Reissue, Call 18002586161/SMS BLOCK CC 9565 to 7308080808 through your registered Mobile Number.
+
+Thank you for banking with us.
+
+Warm regards,
+HDFC Bank
+
+For more details on Service charges and Fees,  click here.
+© HDFC Bank

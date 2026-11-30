@@ -1,0 +1,56 @@
+# Decisions
+
+Newest at the bottom. Each entry: what, why, cost.
+
+## 2026-12-01 — M1
+
+**D1. Ingest logic = Edge Function parses (TS), one Postgres function `ingest_email(...)` does the rest.**
+Raw upsert, cutoff, account lookup, dedupe, payee rules, insert and mandate linking all run in one DB transaction.
+Why: atomic, so overlapping Apps Script runs or retries can't double-insert; reparse reuses the same call.
+Cost: logic split across TS (parsing) and SQL (state).
+
+**D2. Tests run on PGlite (Postgres in WASM) inside `deno test`. No Docker.**
+The test prelude stubs `auth.users`, `auth.uid()` and the `anon`/`authenticated`/`service_role` roles.
+Cost: Supabase-specific behaviour beyond those stubs isn't covered; verify on the real project in M2.
+Run: `cd supabase/functions/ingest && deno task test`.
+
+**D3. RLS = single owner, no `user_id` columns.**
+`app_owner` holds one auth uid; every table's policy is `using ((select is_owner()))`. `anon` has no table grants.
+After your first magic-link login, run once in the SQL editor:
+`insert into app_owner select id from auth.users where email = '<your email>';`
+Public signups must be disabled in Supabase Auth settings (pending your OK before changing).
+
+**D4. T3/T4 can arrive in either order; linking works both ways.**
+T4 upserts the subscription and links the T3 if present. A new T3 claims a subscription with the same
+card + amount + `last_charged` that has no linked charge that day.
+
+**D5. Schema changes vs the brief.**
+- `transactions.is_subscription` → `transactions.subscription_id` (FK). Subscription ⇔ `subscription_id is not null`. One source of truth.
+- `subscriptions.account_id` added: needed to match a T3 to its mandate by card.
+- `app_owner` table added (D3).
+- `raw_emails.id` (bigint) is the PK; `gmail_id` stays unique.
+- Enum-like columns use `text + check` instead of Postgres enums: easier to extend with new templates/statuses.
+- Seeds live in the migration (not `seed.sql`, which only runs locally) so production gets categories/accounts.
+- Seeded accounts have no last4. The first email for a type claims it; a new last4 creates "HDFC Credit Card ••1234".
+- `my_share_paise` defaults to `amount_paise` via a BEFORE INSERT trigger (Postgres can't default to another column).
+
+**Defaults (no option offered).**
+- Classification by body: each parser's regex is the classifier; first match wins. No match → `unparsed`.
+- Bodies are normalised first: `|` removed, whitespace collapsed.
+- Money: string → integer paise with integer math only (`toPaise`).
+- T1/T2 have no time: `occurred_at = received_at`. T3 time is IST from the body.
+- Payee rule: case-insensitive "payee contains match_text", longest match wins.
+- Card dedupe: same account + amount + payee within ±2 min, serialized by an advisory lock.
+- Emails received before 2026-11-01 00:00 IST → `ignored` (Gmail `after:` uses Pacific time).
+- Parser crash → `parse_status='error'` + message, HTTP 200 (stored, not retried). DB failure → HTTP 500 → Apps Script retries.
+- Reparse: `POST {"reparse": true}` with the secret re-runs `unparsed`/`error` emails (200 per call).
+- `next_due = last_charged + 1 month`; Postgres clamps month-end (Jan 31 → Feb 28).
+- Edge Function `verify_jwt = false`; auth is the `x-ingest-secret` header, compared in constant time.
+
+**Known limits.**
+- shortcut: T1/T2 date comes from `received_at`; an email delayed past midnight lands on the next day. Upgrade if it shows up.
+- Subscription cycle is always `monthly` from T4; yearly mandates need a manual edit.
+
+**Open flags.**
+- Free-tier pausing after ~7 days idle: unsure whether Edge Function calls count. Plan: daily heartbeat from Apps Script (M2).
+- `SUPABASE_SERVICE_ROLE_KEY` env name: still injected on current projects as far as I know; confirm on deploy.

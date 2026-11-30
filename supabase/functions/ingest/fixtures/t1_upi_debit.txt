@@ -1,0 +1,25 @@
+gmail_id: 1a22ce6b624656b0
+received_at: 2026-11-30T14:40:46Z
+from: alerts@hdfcbank.bank.in
+subject: ❗  You have done a UPI txn. Check details!
+---
+Dear Customer,
+
+Greetings from HDFC Bank!
+
+Rs.20.00 is debited from your account ending 9966 towards VPA *********hpmi@pty (RHEMA TRANSPORT) on 30-11-26.
+
+UPI transaction reference no.: 133569183682.
+
+If you did not authorize this transaction, please report it immediately at: 
+a. When in India (Toll free): 1800 258 6161 
+b. When abroad:  9122 61606160 
+c. Or SMS 'BLOCK UPI' to 7308080808.
+
+We're here to support you in every step of the way.
+
+Warm regards,
+HDFC Bank
+
+For more details on Service charges and Fees,  click here.
+© HDFC Bank

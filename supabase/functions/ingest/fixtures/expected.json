@@ -1,0 +1,51 @@
+{
+  "t1_upi_debit.txt": {
+    "template": "UPI_DEBIT",
+    "direction": "debit",
+    "account_type": "savings",
+    "last4": "9966",
+    "amount_paise": 2000,
+    "payee": "RHEMA TRANSPORT",
+    "vpa_masked": "*********hpmi@pty",
+    "txn_date": "2026-11-30",
+    "occurred_at": "2026-11-30T14:40:46Z",
+    "occurred_at_source": "email_received_at",
+    "upi_ref": "133569183682"
+  },
+  "t2_upi_credit.txt": {
+    "template": "UPI_CREDIT",
+    "direction": "credit",
+    "account_type": "savings",
+    "last4": "9966",
+    "amount_paise": 8000,
+    "payee": "SENDER NAME",
+    "vpa_masked": "*****************2612@okicici",
+    "txn_date": "2026-11-30",
+    "occurred_at": "2026-11-30T13:16:37Z",
+    "occurred_at_source": "email_received_at",
+    "upi_ref": "633430374693"
+  },
+  "t3_cc_spend.txt": {
+    "template": "CC_SPEND",
+    "direction": "debit",
+    "account_type": "credit_card",
+    "last4": "9565",
+    "amount_paise": 239900,
+    "payee": "ANTHROPIC* CLAUDE SUB",
+    "txn_date": "2026-11-24",
+    "occurred_at": "2026-11-24T20:56:22+05:30",
+    "occurred_at_source": "email_body",
+    "upi_ref": null
+  },
+  "t4_emandate.txt": {
+    "template": "EMANDATE_PAID",
+    "creates_transaction": false,
+    "account_type": "credit_card",
+    "last4": "9565",
+    "amount_paise": 239900,
+    "merchant": "Anthropic",
+    "txn_date": "2026-11-24",
+    "mandate_id": "YiRGR5JMc7",
+    "links_to": "t3_cc_spend.txt"
+  }
+}

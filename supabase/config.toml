@@ -1,0 +1,5 @@
+project_id = "finance-tracker"
+
+# Apps Script authenticates with x-ingest-secret, not a Supabase JWT.
+[functions.ingest]
+verify_jwt = false
