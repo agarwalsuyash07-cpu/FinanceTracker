@@ -92,3 +92,28 @@ e-mandate registration (Spotify) ×1, upcoming e-mandate reminder (Anthropic) ×
 
 **Live payloads as fixtures.** `raw_emails.body` stores exactly what Apps Script sent, so `*_live.txt` fixtures come from SQL,
 no extra logging code.
+
+## 2026-12-01 — M3
+
+**Sign-in = email one-time code, not magic link.** On iOS a magic link opens Safari, whose storage is separate from the
+home-screen PWA, so the installed app never gets the session. `signInWithOtp({shouldCreateUser:false})` + `verifyOtp`.
+Requires the Magic Link email template to include `{{ .Token }}` (set by hand in the dashboard; CLI `config push` of a
+partial config.toml could reset other auth settings, so it was not used).
+
+**Data layer = plain supabase-js + small hooks (no TanStack Query).** Inbox confirms are optimistic and roll back on error.
+**Navigation = 3-tab state, no router.** Standalone PWA has no URL bar/back; `#add` / `#list` hash only picks the first tab.
+**"Always for this payee"** upserts `payee_rules(match_text = payee)` and confirms every other pending txn from that payee.
+**Split (M3)** = edit `my_share_paise` (Half / Third shortcuts). Owed people come in M5.
+**Search spans all months**; without search the list is one IST month. Spent = my share of non-transfer debits.
+**Category colours live in the client** (`web/src/lib/tickets.ts`, keyed by seeded name), not a DB column. Renamed or new
+categories fall back to a neutral ticket; add a `color` column if categories become editable (M4 Settings).
+
+**Visual world: Conductor's Ticket Roll** (chosen on the Impeccable decision page). Satchel-dark ground, paper stub for
+the focused payment, one fare-ticket colour per category, Sofia Sans + Sofia Sans Condensed (self-hosted via
+@fontsource). Contract: `.impeccable/surfaces/web-src-app-tsx.md`. Product record: `PRODUCT.md`.
+
+**Demo mode (dev only).** `npx vite --config vite.demo.config.ts` aliases the Supabase client to `web/demo/fake-supabase.ts`
+with synthetic data, for screenshots without signing in. Never part of the production build.
+
+**Hosting.** Vercel project `web`, production URL https://web-sigma-ten-92.vercel.app. `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY` set as production env vars (publishable key is browser-safe; RLS protects data).
