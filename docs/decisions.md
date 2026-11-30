@@ -114,3 +114,14 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 
 **Hosting.** Vercel project `web`, production URL https://web-sigma-ten-92.vercel.app. `VITE_SUPABASE_URL` and
 `VITE_SUPABASE_PUBLISHABLE_KEY` set as production env vars (publishable key is browser-safe; RLS protects data).
+
+## 2026-12-01 — Scope change, step 1 (agreed via grilling session)
+
+- **Tracking starts 1 Dec 2026 (IST)** (`TRACK_FROM`, web/src/lib/inbox.ts). Earlier months stay visible in Transactions but are read-only: no edit, sort, split or nagging.
+- **Inbox = today's ledger** (IST midnight to midnight): "Spent today" (red) and "Received today" (green, only if > 0), today's rows newest first. Unsorted rows from earlier tracked days stay pinned as "Left from <day>" until sorted, since every transaction needs a category.
+- **Sorting moved into a full-screen sheet** ("Sort N payments"): one paper stub at a time, punch, next rises; up-next list; Note, Split flag, Always for this payee.
+- **Money-in categories**: `categories.kind` = spend | income; income = Allowance, Repayment, Refund, Other income. Credits only see income tickets.
+- **Split is a flag** (`transactions.is_split`), set at end of day, on cash entry, or in the edit sheet. Who owes what and the automatic my-share come in step 2.
+- **Red/green**: −₹x in `--color-out` #ff6f61, +₹y in `--color-in` #5fd38d; on paper, #b3261e / #1e6b35. Transfers stay grey.
+- **Card payments** carry a "Card" tag; checking one = categorizing it. "Remove duplicate" deletes the row (its bank email is kept).
+- **Tabs**: Inbox · Transactions now; Budget and Who owes me are added in steps 2 and 3 (final order: Inbox · Budget · Who owes me · Transactions). Add cash opens from the Inbox "+ Cash" button.

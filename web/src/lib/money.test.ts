@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatINR, keypad, rupeeParts, toPaise } from "./money";
+import { formatINR, keypad, rupeeParts, signedINR, toPaise } from "./money";
 
 describe("formatINR", () => {
   it("uses Indian digit grouping and two decimals", () => {
@@ -9,6 +9,14 @@ describe("formatINR", () => {
   });
   it("splits rupees and paise for display", () => {
     expect(rupeeParts(1234567)).toEqual({ rupees: "12,345", paise: "67" });
+  });
+});
+
+describe("signedINR", () => {
+  it("prefixes money out with a minus sign and money in with a plus", () => {
+    expect(signedINR(4500, "out")).toBe("−₹45.00");
+    expect(signedINR(25000, "in")).toBe("+₹250.00");
+    expect(signedINR(500000, "transfer")).toBe("₹5,000.00");
   });
 });
 

@@ -1,7 +1,8 @@
-import { monthRange } from "./dates";
+import { istDayKey, monthRange } from "./dates";
+import { TRACK_FROM } from "./inbox";
 import { supabase } from "./supabase";
 
-export type Category = { id: number; name: string; emoji: string | null; sort: number };
+export type Category = { id: number; name: string; emoji: string | null; sort: number; kind: "spend" | "income" };
 export type Account = { id: number; name: string; type: "savings" | "credit_card" | "cash"; last4: string | null };
 export type Txn = {
   id: number;
@@ -17,35 +18,44 @@ export type Txn = {
   status: "pending" | "confirmed";
   source: "email" | "manual";
   is_transfer: boolean;
+  is_split: boolean;
   subscription_id: number | null;
 };
 export type TxnPatch = Partial<Omit<Txn, "id" | "source" | "subscription_id">>;
 
 const COLS =
-  "id,account_id,direction,amount_paise,my_share_paise,occurred_at,payee,vpa_masked,category_id,note,status,source,is_transfer,subscription_id";
+  "id,account_id,direction,amount_paise,my_share_paise,occurred_at,payee,vpa_masked,category_id,note,status,source,is_transfer,is_split,subscription_id";
 
 function must<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
   return r.data as T;
 }
 
+const istStart = (day: string) => new Date(`${day}T00:00:00+05:30`).toISOString();
+
 export async function loadRefs() {
   const [c, a] = await Promise.all([
-    supabase.from("categories").select("id,name,emoji,sort").order("sort"),
+    supabase.from("categories").select("id,name,emoji,sort,kind").order("sort"),
     supabase.from("accounts").select("id,name,type,last4").order("id"),
   ]);
   return { categories: must(c) as Category[], accounts: must(a) as Account[] };
 }
 
-export async function loadPending(): Promise<Txn[]> {
-  return must(await supabase.from("transactions").select(COLS).eq("status", "pending").order("occurred_at", { ascending: false }));
+// Today's transactions plus any unsorted since tracking began.
+export async function loadInbox(now = new Date()): Promise<Txn[]> {
+  const today = istStart(istDayKey(now.toISOString()));
+  return must(
+    await supabase.from("transactions").select(COLS)
+      .gte("occurred_at", istStart(TRACK_FROM))
+      .or(`status.eq.pending,occurred_at.gte."${today}"`),
+  );
 }
 
-// "Always" saves a payee rule and confirms every other pending payment from that payee.
-export async function confirmTxn(t: Txn, categoryId: number, opts: { note: string | null; myShare: number; always: boolean }) {
+// "Always" saves a payee rule and sorts every other pending payment from that payee.
+export async function confirmTxn(t: Txn, categoryId: number, opts: { note: string | null; split: boolean; always: boolean }) {
   must(
     await supabase.from("transactions")
-      .update({ category_id: categoryId, status: "confirmed", note: opts.note, my_share_paise: opts.myShare })
+      .update({ category_id: categoryId, status: "confirmed", note: opts.note, is_split: opts.split })
       .eq("id", t.id),
   );
   if (opts.always && t.payee) {
@@ -57,7 +67,7 @@ export async function confirmTxn(t: Txn, categoryId: number, opts: { note: strin
   }
 }
 
-export async function addCash(amountPaise: number, categoryId: number, note: string | null, cashAccountId: number) {
+export async function addCash(amountPaise: number, categoryId: number, note: string | null, split: boolean, cashAccountId: number) {
   must(
     await supabase.from("transactions").insert({
       account_id: cashAccountId,
@@ -66,6 +76,7 @@ export async function addCash(amountPaise: number, categoryId: number, note: str
       occurred_at: new Date().toISOString(),
       category_id: categoryId,
       note,
+      is_split: split,
       status: "confirmed",
       source: "manual",
     }),
@@ -90,6 +101,7 @@ export async function updateTxn(id: number, patch: TxnPatch) {
   must(await supabase.from("transactions").update(patch).eq("id", id));
 }
 
+// Removes a duplicate; its bank email stays in raw_emails, so nothing is lost.
 export async function deleteTxn(id: number) {
   must(await supabase.from("transactions").delete().eq("id", id));
 }

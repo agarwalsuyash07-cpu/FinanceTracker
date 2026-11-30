@@ -11,6 +11,11 @@ export function formatINR(paise: number): string {
   return `${paise < 0 ? "-" : ""}₹${p.rupees}.${p.paise}`;
 }
 
+// Money out "−₹x", money in "+₹y", transfers unsigned. U+2212 minus lines up with "+".
+export function signedINR(paise: number, tone: "out" | "in" | "transfer"): string {
+  return (tone === "out" ? "−" : tone === "in" ? "+" : "") + formatINR(paise);
+}
+
 // Number pad: digits, ".", "del". Max 7 rupee digits, 2 decimals.
 export function keypad(s: string, key: string): string {
   if (key === "del") return s.slice(0, -1);

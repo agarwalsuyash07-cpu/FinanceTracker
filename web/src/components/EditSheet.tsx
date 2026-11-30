@@ -7,7 +7,7 @@ import { accountLabel } from "../lib/tickets";
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`;
 const field = "h-12 w-full rounded-xl border border-seam bg-rack px-4 text-[16px] placeholder:text-dim";
 
-// Bottom sheet for editing every field of one transaction.
+// Bottom sheet for editing a tracked transaction (1 Dec onward).
 export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
   txn: Txn;
   categories: Category[];
@@ -17,13 +17,12 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [amount, setAmount] = useState(asInput(txn.amount_paise));
-  const [share, setShare] = useState(asInput(txn.my_share_paise));
   const [payee, setPayee] = useState(txn.payee ?? "");
   const [categoryId, setCategoryId] = useState(txn.category_id ? String(txn.category_id) : "");
   const [accountId, setAccountId] = useState(String(txn.account_id));
   const [when, setWhen] = useState(toIstInput(txn.occurred_at));
   const [note, setNote] = useState(txn.note ?? "");
-  const [transfer, setTransfer] = useState(txn.is_transfer);
+  const [split, setSplit] = useState(txn.is_split);
   const [armedDelete, setArmedDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,9 +31,9 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
     ref.current?.showModal();
   }, []);
 
+  const credit = txn.direction === "credit";
   const amountP = toPaise(amount);
-  const shareP = toPaise(share);
-  const invalid = !amountP ? "Enter an amount above ₹0." : !shareP || shareP > amountP ? "Your share must be between ₹0.01 and the amount." : !when ? "Pick a date and time." : null;
+  const invalid = !amountP ? "Enter an amount above ₹0." : !categoryId ? "Pick a category." : !when ? "Pick a date and time." : null;
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -52,14 +51,15 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
     run(() =>
       updateTxn(txn.id, {
         amount_paise: amountP!,
-        my_share_paise: shareP!,
+        // Owed amounts set my share in step 2; until then a changed amount resets it to the full amount.
+        my_share_paise: amountP === txn.amount_paise ? txn.my_share_paise : amountP!,
         payee: payee.trim() || null,
-        category_id: categoryId ? Number(categoryId) : null,
-        status: categoryId ? "confirmed" : "pending",
+        category_id: Number(categoryId),
+        status: "confirmed",
         account_id: Number(accountId),
         occurred_at: fromIstInput(when),
         note: note.trim() || null,
-        is_transfer: transfer,
+        is_split: split,
       })
     );
 
@@ -85,22 +85,19 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <Label text="Amount">
-            <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${field} font-num text-[20px] font-bold`} />
-          </Label>
-          <Label text="Your share">
-            <input inputMode="decimal" value={share} onChange={(e) => setShare(e.target.value)} className={`${field} font-num text-[20px] font-bold`} />
-          </Label>
-        </div>
-        <Label text={txn.direction === "credit" ? "Received from" : "Paid to"}>
+        <Label text="Amount">
+          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${field} font-num text-[20px] font-bold`} />
+        </Label>
+        <Label text={credit ? "Received from" : "Paid to"}>
           <input value={payee} onChange={(e) => setPayee(e.target.value)} placeholder="Payee" className={field} />
         </Label>
         <div className="grid grid-cols-2 gap-2">
           <Label text="Category">
             <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={field}>
-              <option value="">Unsorted</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
+              <option value="">Choose</option>
+              {categories.filter((c) => c.kind === (credit ? "income" : "spend")).map((c) => (
+                <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>
+              ))}
             </select>
           </Label>
           <Label text="Account">
@@ -115,26 +112,26 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         <Label text="Note">
           <input value={note} maxLength={140} onChange={(e) => setNote(e.target.value)} placeholder="Optional" className={field} />
         </Label>
-        <label className="flex min-h-11 items-center gap-3 text-[15px]">
-          <input type="checkbox" checked={transfer} onChange={(e) => setTransfer(e.target.checked)} className="size-5 accent-[var(--color-paper)]" />
-          Transfer between my accounts, not spending
-        </label>
+        {!credit && (
+          <label className="flex min-h-11 items-center gap-3 text-[15px]">
+            <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} className="size-5 accent-[var(--color-paper)]" />
+            Split with others
+          </label>
+        )}
 
         {(error || invalid) && <p role="alert" className="text-[14px] text-alert">{error ?? invalid}</p>}
 
         <button type="submit" disabled={busy || !!invalid} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink disabled:bg-rack disabled:text-dim">
           Save changes
         </button>
-        {txn.source === "manual" && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (armedDelete ? run(() => deleteTxn(txn.id)) : setArmedDelete(true))}
-            className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
-          >
-            {armedDelete ? "Tap again to delete" : "Delete this cash entry"}
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => (armedDelete ? run(() => deleteTxn(txn.id)) : setArmedDelete(true))}
+          className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
+        >
+          {armedDelete ? "Tap again to remove" : "Remove duplicate"}
+        </button>
       </form>
     </dialog>
   );

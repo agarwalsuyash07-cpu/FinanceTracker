@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { EditSheet } from "../components/EditSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
-import { currentMonth, dayLabel, istDayKey, istTime, monthLabel, shiftMonth } from "../lib/dates";
+import { TxnRow } from "../components/TxnRow";
+import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth } from "../lib/dates";
 import { type Account, type Category, loadTxns, spent, type Txn } from "../lib/db";
-import { formatINR } from "../lib/money";
-import { accountLabel, ticketColor } from "../lib/tickets";
+import { isTracked } from "../lib/inbox";
+import { signedINR } from "../lib/money";
+import { accountLabel } from "../lib/tickets";
 
 const select = "h-11 min-w-0 flex-1 rounded-xl border border-seam bg-rack px-3 text-[15px]";
 
@@ -47,7 +49,6 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
     return [...m.entries()];
   }, [txns]);
 
-  const cat = (id: number | null) => categories.find((c) => c.id === id);
   const filtered = categoryId !== null || accountId !== null || q !== "";
   const isThisMonth = month === currentMonth();
 
@@ -69,7 +70,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
             {txns && (
               <p className="text-right">
                 <span className="block text-[13px] text-dim">Spent</span>
-                <span className="font-num text-[22px] font-bold">{formatINR(spent(txns))}</span>
+                <span className="font-num text-[22px] font-bold text-out">{signedINR(spent(txns), "out")}</span>
               </p>
             )}
           </div>
@@ -113,40 +114,19 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
           <section key={day} aria-label={dayLabel(day)}>
             <h2 className="sticky top-0 z-10 flex justify-between border-b border-seam bg-satchel px-4 py-2 text-[13px] font-semibold text-muted">
               <span>{dayLabel(day)}</span>
-              <span className="font-num text-[14px]">{formatINR(spent(list))}</span>
+              <span className="font-num text-[14px] text-out">{signedINR(spent(list), "out")}</span>
             </h2>
             <ul>
-              {list.map((t) => {
-                const c = cat(t.category_id);
-                const credit = t.direction === "credit";
-                const pending = t.status === "pending";
-                return (
-                  <li key={t.id}>
-                    <button type="button" onClick={() => setEditing(t)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left active:bg-rack">
-                      <span
-                        aria-hidden
-                        className={`h-6 w-3.5 shrink-0 rounded-[3px] ${pending ? "border border-dashed border-dim" : ""}`}
-                        style={pending ? undefined : { background: ticketColor(c?.name) }}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[16px] font-semibold">{t.payee ?? "Cash"}</span>
-                        <span className="flex gap-2 truncate text-[14px] text-dim">
-                          <span>{t.is_transfer ? "Transfer" : pending ? "Unsorted" : c?.name}</span>
-                          {t.my_share_paise < t.amount_paise && <span>yours {formatINR(t.my_share_paise)}</span>}
-                          {t.note && <span className="truncate italic">{t.note}</span>}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className={`block font-num text-[18px] font-bold ${t.is_transfer ? "text-dim" : ""}`}>
-                          {credit && "+"}
-                          {formatINR(t.amount_paise)}
-                        </span>
-                        <span className="block text-[13px] text-dim">{istTime(t.occurred_at)}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+              {list.map((t) => (
+                <li key={t.id}>
+                  <TxnRow
+                    t={t}
+                    category={categories.find((c) => c.id === t.category_id)}
+                    account={accounts.find((a) => a.id === t.account_id)}
+                    onClick={isTracked(t) ? () => setEditing(t) : undefined}
+                  />
+                </li>
+              ))}
             </ul>
           </section>
         ))}
