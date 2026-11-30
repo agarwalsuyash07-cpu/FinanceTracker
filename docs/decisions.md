@@ -95,10 +95,7 @@ no extra logging code.
 
 ## 2026-12-01 — M3
 
-**Sign-in = email one-time code, not magic link.** On iOS a magic link opens Safari, whose storage is separate from the
-home-screen PWA, so the installed app never gets the session. `signInWithOtp({shouldCreateUser:false})` + `verifyOtp`.
-Requires the Magic Link email template to include `{{ .Token }}` (set by hand in the dashboard; CLI `config push` of a
-partial config.toml could reset other auth settings, so it was not used).
+**Sign-in = email + password (revised 2026-12-01).** Magic links break in iOS home-screen PWAs (Safari has separate storage); the 6-digit email code needed a custom Magic Link template, which on the free plan requires custom SMTP. Chosen: password, set once via SQL; `signInWithPassword`; session auto-refreshes so it is entered once per install.
 
 **Data layer = plain supabase-js + small hooks (no TanStack Query).** Inbox confirms are optimistic and roll back on error.
 **Navigation = 3-tab state, no router.** Standalone PWA has no URL bar/back; `#add` / `#list` hash only picks the first tab.

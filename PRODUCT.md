@@ -28,7 +28,7 @@ Built on his own bank's alert emails (UPI debit/credit, credit card, e-mandate),
 - Money is integer paise; displayed as Indian rupees with Indian digit grouping (₹1,00,000.00).
 - All times shown in Asia/Kolkata.
 - English UI. Dark mode only.
-- Sign-in: Supabase email one-time code (magic links break in iOS home-screen PWAs).
+- Sign-in: email + password (magic links break in iOS home-screen PWAs; email codes need custom SMTP).
 - Screens in scope now: Inbox, Add cash, Transactions. Later: Overview, Budgets, Subscriptions, Owed, Settings.
 
 ## Evidence on Hand

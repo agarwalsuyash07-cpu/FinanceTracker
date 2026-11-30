@@ -46,7 +46,6 @@ export const supabase = {
     getSession: async () => ({ data: { session: location.hash === "#login" ? null : session } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     signOut: async () => ({}),
-    signInWithOtp: async () => ({ error: null }),
-    verifyOtp: async () => ({ error: null }),
+    signInWithPassword: async () => ({ error: null }),
   },
 };
