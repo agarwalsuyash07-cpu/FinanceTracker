@@ -123,7 +123,7 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **Money-in categories**: `categories.kind` = spend | income; income = Allowance, Repayment, Refund, Other income. Credits only see income tickets.
 - **Split is a flag** (`transactions.is_split`), set at end of day, on cash entry, or in the edit sheet. Who owes what and the automatic my-share come in step 2.
 - **Red/green**: −₹x in `--color-out` #ff6f61, +₹y in `--color-in` #5fd38d; on paper, #b3261e / #1e6b35. Transfers stay grey.
-- **Card payments** carry a "Card" tag; checking one = categorizing it. "Remove duplicate" deletes the row (its bank email is kept).
+- **Card payments** carry a "Card" tag; checking one = categorizing it. "Delete payment" (was "Remove duplicate", renamed in Bug fixes) deletes the row (its bank email is kept).
 - **Tabs**: Inbox · Transactions now; Budget and Who owes me are added in steps 2 and 3 (final order: Inbox · Budget · Who owes me · Transactions). Add cash opens from the Inbox "+ Cash" button.
 
 ## 2026-12-01 — Step 2: Who owes me
@@ -158,3 +158,4 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 ## 2026-12-01 — Bug fixes
 
 - **Safe per day = what's left ÷ days after today**, rounded to the paisa (`Math.round`, was `Math.floor`). Today's spend is already in Spent, so today no longer counts as a day left; on the last day it shows everything left; overspent shows ₹0. Label stays "Safe per day": "Safe per day from tomorrow" wraps to two lines in the 3-column grid at 390px. `remind.ts` has no safe-per-day maths, so the push is unchanged.
+- **"Delete payment"** replaces "Remove duplicate" in the edit sheet (armed state "Tap again to delete"); it shows on every payment, not just duplicates. Two-tap confirm and placement below Save unchanged.

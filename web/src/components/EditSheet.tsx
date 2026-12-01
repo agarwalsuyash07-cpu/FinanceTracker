@@ -132,7 +132,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
           onClick={() => (armedDelete ? run(() => deleteTxn(txn.id)) : setArmedDelete(true))}
           className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
         >
-          {armedDelete ? "Tap again to remove" : "Remove duplicate"}
+          {armedDelete ? "Tap again to delete" : "Delete payment"}
         </button>
       </form>
     </dialog>

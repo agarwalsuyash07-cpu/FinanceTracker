@@ -103,7 +103,7 @@ export async function updateTxn(id: number, patch: TxnPatch) {
   must(await supabase.from("transactions").update(patch).eq("id", id));
 }
 
-// Removes a duplicate; its bank email stays in raw_emails, so nothing is lost.
+// Deletes a payment (e.g. a duplicate); its bank email stays in raw_emails, so nothing is lost.
 export async function deleteTxn(id: number) {
   must(await supabase.from("transactions").delete().eq("id", id));
 }
