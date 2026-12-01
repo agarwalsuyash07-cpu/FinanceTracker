@@ -32,7 +32,18 @@ Deno.test("on pace to go over: ₹1,000/day for 10 days → 31,000 by month end,
 Deno.test("subscriptions still due count toward the projection", () => {
   const txns = Array.from({ length: 10 }, (_, i) => spend(`2026-12-${String(i + 1).padStart(2, "0")}`, 450));
   // 450 × 31 = 13,950; + 2,000 due on the 24th = 15,950 → 950 over
-  const subs = [{ amount_paise: 2000_00, next_due: "2026-12-24" }, { amount_paise: 9999_00, next_due: "2027-01-05" }];
+  const subs = [{ amount_paise: 2000_00, next_due: "2026-12-24", cycle: "monthly" }, { amount_paise: 9999_00, next_due: "2027-01-05", cycle: "monthly" }];
+  assertEquals(reminder({ pending: 0, now: at("2026-12-10"), plan: plan({ txns, subs }) })?.body, "On pace to go ₹950 over this month's budget.");
+});
+
+Deno.test("a stale due date rolls forward by its cycle, like the Budget page (web/src/lib/budget.ts nextDue)", () => {
+  const txns = Array.from({ length: 10 }, (_, i) => spend(`2026-12-${String(i + 1).padStart(2, "0")}`, 450));
+  // monthly 24 Oct → 24 Dec counts; yearly 20 Dec 2025 → 20 Dec 2026 counts; yearly due Oct 2027 doesn't: 13,950 + 1,000 + 1,000 = 15,950
+  const subs = [
+    { amount_paise: 1000_00, next_due: "2026-10-24", cycle: "monthly" },
+    { amount_paise: 1000_00, next_due: "2025-12-20", cycle: "yearly" },
+    { amount_paise: 9999_00, next_due: "2027-10-15", cycle: "yearly" },
+  ];
   assertEquals(reminder({ pending: 0, now: at("2026-12-10"), plan: plan({ txns, subs }) })?.body, "On pace to go ₹950 over this month's budget.");
 });
 

@@ -4,11 +4,24 @@ export type Plan = {
   total: number;
   limits: Map<number, number>;
   txns: RTxn[];
-  subs: { amount_paise: number; next_due: string }[];
+  subs: { amount_paise: number; next_due: string; cycle: string }[];
   names: Map<number, string>;
 };
 
 const istDay = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 10);
+const daysIn = (ym: string) => new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate();
+
+// Mirrors nextDue in web/src/lib/budget.ts: a stale date rolls forward by its cycle from the original day (month ends clamp).
+export function nextDue(s: { next_due: string; cycle: string }, today: string): string {
+  const [y, m, d] = s.next_due.split("-").map(Number);
+  const step = s.cycle === "yearly" ? 12 : 1;
+  for (let k = 0; ; k++) {
+    const ym = new Date(Date.UTC(y, m - 1 + k * step, 1)).toISOString().slice(0, 7);
+    const key = `${ym}-${String(Math.min(d, daysIn(ym))).padStart(2, "0")}`;
+    if (key >= today) return key;
+  }
+}
+
 const inr = (paise: number) => `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
 
 function warning(p: Plan, now: Date): string | null {
@@ -17,7 +30,8 @@ function warning(p: Plan, now: Date): string | null {
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const mine = p.txns.filter((t) => t.direction === "debit" && !t.is_transfer && istDay(t.occurred_at).slice(0, 7) === month);
   const spent = mine.reduce((s, t) => s + t.my_share_paise, 0);
-  const subs = p.subs.filter((s) => s.next_due > today && s.next_due.slice(0, 7) === month).reduce((s, x) => s + x.amount_paise, 0);
+  const subs = p.subs.map((s) => ({ ...s, next_due: nextDue(s, today) }))
+    .filter((s) => s.next_due > today && s.next_due.slice(0, 7) === month).reduce((s, x) => s + x.amount_paise, 0);
   const over = spent + Math.round(spent / elapsed) * (days - elapsed) + subs - p.total;
   if (elapsed >= 5 && over > 0) return `On pace to go ${inr(over)} over this month's budget.`;
 
