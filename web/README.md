@@ -96,16 +96,18 @@ web/
 | `Inbox` | `loadInbox` → `inboxView` | Today's ledger + "Left from <day>" pending groups; opens `SortSheet`, `EditSheet`; shows `BudgetLine`, `ReminderPrompt` |
 | `AddCash` | `addCash` | Keypad (`keypad`/`toPaise`) → category ticket → optional note/split. Saved as confirmed. |
 | `Budget` | `loadBudget` → `budgetView` | Month nav, projection, run-out date, category bars; edit via `BudgetSheet` → `saveBudget` |
-| `Owed` | `loadOwedData`, `settleOwed` | Open debts by person (`openByPerson`); name a split via `AssignSheet` → `setSplit` |
+| `Owed` | `loadOwedData`, `settleOwed`, `addDebt` | Manual: open debts by person (`openByPerson`); name a split via `AssignSheet` → `setSplit`; add/edit by hand via `DebtSheet`; "Paid back" (all or part) via `PaybackSheet` → `settle_debt` |
 | `Transactions` | `loadTxns`, `spent` | One IST month, or search across all months; category/account filters; sign out |
 
 ### Components
 
 | Component | Role |
 |---|---|
-| `SortSheet` | Full-screen queue that shows one paper stub at a time: pick a ticket, punch, move to the next. Has Note, Split flag and "Always for this payee", plus repayment suggestions for money in (`matchRepayment`). |
+| `SortSheet` | Full-screen queue that shows one paper stub at a time: pick a ticket, punch, move to the next. Has Note, Split flag and "Always for this payee". Money in is sorted like any payment; nothing links it to a debt. |
 | `EditSheet` | Edit a tracked transaction (amount, payee, category, account, time, note, split) or delete a duplicate (two taps) |
 | `AssignSheet` | Name who owes what on a split transaction; equal-split helper |
+| `DebtSheet` | Add, edit or delete a debt not tied to a payment |
+| `PaybackSheet` | Mark all or part of one debt paid back |
 | `BudgetSheet` | Monthly total + per-category limits |
 | `BudgetLine` | One-line Inbox warning when the month is projected over budget or a category passes 80% |
 | `ReminderPrompt` | "Turn on" for the 10 pm push (`needsPush` / `enablePush`) |
@@ -122,7 +124,7 @@ web/
 | `money.ts` | Paise ↔ display (`formatINR`, `signedINR`, Indian grouping), keypad input, `toPaise` | ✓ |
 | `inbox.ts` | `TRACK_FROM`, `isTracked`, `tone`, `inboxView` (today / leftovers / sort queue / day totals) | ✓ |
 | `budget.ts` | `budgetView`: spent, pace, projection with subscriptions, run-out day, category warnings | ✓ |
-| `owed.ts` | `equalSplit`, `openByPerson`, `matchRepayment` | ✓ |
+| `owed.ts` | `equalSplit`, `openByPerson`, `debtLabel` | ✓ |
 | `push.ts` | VAPID public key, subscribe and save to `push_subscriptions` | — |
 | `tickets.ts` | Category → ticket colour, account label | — |
 
@@ -141,7 +143,7 @@ web/
 ## Database tables the app touches
 
 `categories`, `accounts` (read) · `transactions` (read/write) · `payee_rules` (upsert from "Always") · `owed` (read, settle) ·
-`set_split()` RPC · `month_budgets`, `budgets` (budget plan) · `subscriptions` (read, projection) · `push_subscriptions` (upsert).
+`set_split()`, `settle_debt()` RPCs · `month_budgets`, `budgets` (budget plan) · `subscriptions` (read, projection) · `push_subscriptions` (upsert).
 All are owner-only via RLS (`is_owner()`); `anon` has no grants. Schema: `../supabase/migrations/`.
 
 ## PWA and push

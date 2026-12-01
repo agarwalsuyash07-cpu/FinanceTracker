@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AssignSheet } from "../components/AssignSheet";
 import { DebtSheet } from "../components/DebtSheet";
+import { PaybackSheet } from "../components/PaybackSheet";
 import { TxnRow } from "../components/TxnRow";
 import { dayLabel, istDayKey } from "../lib/dates";
 import { type Account, type Category, loadOwedData, settleOwed, type Txn } from "../lib/db";
@@ -13,6 +14,7 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
   const [error, setError] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<Txn | null>(null);
   const [debtSheet, setDebtSheet] = useState<OwedRow | "new" | null>(null);
+  const [paying, setPaying] = useState<OwedRow | null>(null);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [showSettled, setShowSettled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,11 +39,11 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
   const settled = data.owed.filter((o) => o.settled_at).sort((a, b) => b.settled_at!.localeCompare(a.settled_at!));
   const names = [...new Set(data.owed.map((o) => o.person.trim()))];
 
-  async function cash(items: OwedRow[], who: string) {
+  async function allPaid(items: OwedRow[], who: string) {
     setBusy(true);
     try {
-      await settleOwed(items.map((o) => o.id), null);
-      notify(`Marked ${formatINR(items.reduce((s, o) => s + o.amount_paise, 0))} from ${who} as paid in cash`);
+      await settleOwed(items.map((o) => o.id));
+      notify(`Marked ${formatINR(items.reduce((s, o) => s + o.amount_paise, 0))} from ${who} as paid back`);
       reload();
     } catch {
       notify("Couldn't save. Check your connection and try again.");
@@ -108,15 +110,15 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
                               {what(o)}
                             </button>
                             <span className="font-num text-[16px] font-bold">{formatINR(o.amount_paise)}</span>
-                            <button type="button" disabled={busy} onClick={() => cash([o], p.person)} className="min-h-11 rounded-full border border-seam px-3 text-[13px] font-semibold disabled:opacity-40">
-                              Got it in cash
+                            <button type="button" disabled={busy} onClick={() => setPaying(o)} className="min-h-11 rounded-full border border-seam px-3 text-[13px] font-semibold disabled:opacity-40">
+                              Paid back
                             </button>
                           </li>
                         ))}
                       </ul>
                       {p.items.length > 1 && (
-                        <button type="button" disabled={busy} onClick={() => cash(p.items, p.person)} className="mt-2 h-12 w-full rounded-xl bg-paper text-[16px] font-bold text-ink disabled:bg-rack disabled:text-dim">
-                          Got all {formatINR(p.total)} in cash
+                        <button type="button" disabled={busy} onClick={() => allPaid(p.items, p.person)} className="mt-2 h-12 w-full rounded-xl bg-paper text-[16px] font-bold text-ink disabled:bg-rack disabled:text-dim">
+                          All {formatINR(p.total)} paid back
                         </button>
                       )}
                     </div>
@@ -140,13 +142,26 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
                   <span className="min-w-0 flex-1 truncate">
                     <span className="font-semibold">{o.person}</span> <span className="text-dim">{what(o)}</span>
                   </span>
-                  <span className="text-[13px] text-dim">{o.settled_txn_id ? "UPI" : "Cash"} {dayLabel(istDayKey(o.settled_at!))}</span>
+                  <span className="text-[13px] text-dim">{dayLabel(istDayKey(o.settled_at!))}</span>
                   <span className="font-num font-bold text-dim">{formatINR(o.amount_paise)}</span>
                 </li>
               ))}
             </ul>
           )}
         </section>
+      )}
+
+      {paying && (
+        <PaybackSheet
+          debt={paying}
+          label={what(paying)}
+          onClose={() => setPaying(null)}
+          onSaved={() => {
+            setPaying(null);
+            notify(`Saved what ${paying.person} paid back`);
+            reload();
+          }}
+        />
       )}
 
       {debtSheet && (

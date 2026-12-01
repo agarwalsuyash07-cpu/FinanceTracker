@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { debtLabel, equalSplit, matchRepayment, type Owed, openByPerson } from "./owed";
+import { debtLabel, equalSplit, type Owed, openByPerson } from "./owed";
 
 let id = 0;
 const owed = (person: string, amount_paise: number, over: Partial<Owed> = {}): Owed => ({
@@ -32,24 +32,5 @@ describe("openByPerson", () => {
   it("labels a debt by its note, or 'Added by hand' when it has no transaction", () => {
     expect(debtLabel(owed("A", 1, { transaction_id: null, note: "Before December" }))).toBe("Before December");
     expect(debtLabel(owed("A", 1, { transaction_id: null, note: " " }))).toBe("Added by hand");
-  });
-});
-
-describe("matchRepayment", () => {
-  const rahulPizza = owed("Rahul", 20000);
-  const rahulCab = owed("Rahul", 15000);
-  const priyaPizza = owed("Priya", 20000);
-  const open = [rahulPizza, rahulCab, priyaPizza];
-
-  it("suggests single debts with the exact amount, name match first", () => {
-    const s = matchRepayment({ amount_paise: 20000, payee: "PRIYA SHARMA" }, open);
-    expect(s.map((m) => m.items.map((i) => i.id))).toEqual([[priyaPizza.id], [rahulPizza.id]]);
-  });
-  it("suggests a person's whole open total when it equals the amount", () => {
-    const s = matchRepayment({ amount_paise: 35000, payee: "RAHUL K" }, open);
-    expect(s.map((m) => [m.person, m.items.length])).toEqual([["Rahul", 2]]);
-  });
-  it("suggests nothing when no amount matches", () => {
-    expect(matchRepayment({ amount_paise: 1234, payee: "RAHUL" }, open)).toEqual([]);
   });
 });

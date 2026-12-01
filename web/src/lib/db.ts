@@ -120,10 +120,6 @@ export async function loadOwedData(): Promise<{ owed: Owed[]; splits: Txn[] }> {
   return { owed: must(o), splits: must(t) };
 }
 
-export async function loadOpenOwed(): Promise<Owed[]> {
-  return must(await supabase.from("owed").select(OWED_COLS).is("settled_at", null));
-}
-
 // Replaces the open debts on one transaction; the DB recomputes my share and rejects over-assigning.
 export async function setSplit(txnId: number, people: { person: string; amount_paise: number }[]) {
   must(await supabase.rpc("set_split", { p_txn: txnId, p_people: people }));
@@ -142,9 +138,14 @@ export async function deleteDebt(id: number) {
   must(await supabase.from("owed").delete().eq("id", id));
 }
 
-// creditTxnId = the payment that repaid them; null when paid back in cash.
-export async function settleOwed(ids: number[], creditTxnId: number | null) {
-  must(await supabase.from("owed").update({ settled_at: new Date().toISOString(), settled_txn_id: creditTxnId }).in("id", ids));
+// Marked paid back by hand; no payment is linked (Who owes me is manual).
+export async function settleOwed(ids: number[]) {
+  must(await supabase.from("owed").update({ settled_at: new Date().toISOString() }).in("id", ids));
+}
+
+// Part or all of one debt; a part splits the row in the DB so my share doesn't change.
+export async function settleDebt(id: number, amountPaise: number) {
+  must(await supabase.rpc("settle_debt", { p_id: id, p_amount: amountPaise }));
 }
 
 export type Budget = { total: number | null; limits: Map<number, number>; txns: Txn[]; prevTxns: Txn[]; subs: Sub[] };

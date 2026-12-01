@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { dayLabel, istDayKey, istTime } from "../lib/dates";
-import { type Account, type Category, confirmTxn, loadOpenOwed, settleOwed, type Txn } from "../lib/db";
+import { type Account, type Category, confirmTxn, type Txn } from "../lib/db";
 import { tone } from "../lib/inbox";
-import { formatINR, signedINR } from "../lib/money";
-import { matchRepayment, type Owed, type PersonDebt } from "../lib/owed";
+import { signedINR } from "../lib/money";
 import { accountLabel, ticketColor } from "../lib/tickets";
 import { Amount } from "./Amount";
 import { TicketGrid } from "./TicketGrid";
@@ -36,10 +35,6 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
   useEffect(() => {
     if (queue.length === 0) ref.current?.close();
   }, [queue]);
-  const [openOwed, setOpenOwed] = useState<Owed[]>([]);
-  useEffect(() => {
-    loadOpenOwed().then(setOpenOwed).catch(() => setOpenOwed([]));
-  }, []);
 
   const t = queue[0];
   if (!t) return <dialog ref={ref} onClose={onClose} />;
@@ -48,21 +43,6 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
   const grid = categories.filter((c) => c.kind === kind);
   const account = accounts.find((a) => a.id === t.account_id);
   const toneNow = tone(t);
-
-  const repayments = toneNow === "in" ? matchRepayment(t, openOwed).slice(0, 2) : [];
-  const repaymentCat = categories.find((c) => c.name === "Repayment");
-
-  // Accepting a suggestion settles those debts against this payment and files it as Repayment.
-  async function repay(debt: PersonDebt) {
-    const ids = debt.items.map((o) => o.id);
-    try {
-      await settleOwed(ids, t.id);
-      setOpenOwed((o) => o.filter((x) => !ids.includes(x.id)));
-      if (repaymentCat) await pick(repaymentCat.id);
-    } catch {
-      setError("Couldn't save that. Check your connection and try again.");
-    }
-  }
 
   function reset() {
     setNote("");
@@ -127,19 +107,6 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
             {t.subscription_id && <span>Subscription</span>}
           </p>
         </article>
-
-        {repayments.map((d) => (
-          <button
-            key={d.items.map((o) => o.id).join("-")}
-            type="button"
-            disabled={punch !== null}
-            onClick={() => repay(d)}
-            className="mx-4 mt-2 min-h-12 rounded-xl border border-in px-4 text-left text-[15px] disabled:opacity-50"
-          >
-            Settles <span className="font-bold">{d.person}</span>'s {formatINR(d.total)}
-            {d.items.length > 1 ? ` (${d.items.length} payments)` : ""}
-          </button>
-        ))}
 
         <div className="mx-4 mt-3 flex flex-wrap items-center gap-2">
           <Toggle on={noteOpen || note !== ""} onClick={() => setNoteOpen(!noteOpen)}>Note</Toggle>

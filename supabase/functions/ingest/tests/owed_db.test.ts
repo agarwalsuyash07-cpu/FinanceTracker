@@ -96,3 +96,50 @@ Deno.test("anon cannot read or add debts", async () => {
   await assertRejects(() => db.query("insert into public.owed (person, amount_paise) values ('X', 100)"));
   await db.exec("reset role;");
 });
+
+Deno.test("settle_debt marks a whole debt paid back, with no payment linked", async () => {
+  const { db, id, split, share } = await setup();
+  await split([{ person: "Shikhar", amount_paise: 30000 }]);
+  const debt = (await db.query<{ id: number }>(`select id from public.owed where transaction_id = ${id}`)).rows[0].id;
+  await asUser(db, OWNER, () => db.query("select public.settle_debt($1, $2)", [debt, 30000]));
+  assertEquals((await db.query(`select amount_paise::int as amt, settled_at is not null as settled, settled_txn_id from public.owed`)).rows,
+    [{ amt: 30000, settled: true, settled_txn_id: null }]);
+  assertEquals(await share(), 30000);
+  await assertRejects(() => db.query("select public.settle_debt($1, $2)", [debt, 30000])); // already paid back
+});
+
+Deno.test("settle_debt on part of a debt splits off a paid-back row; my_share is unchanged", async () => {
+  const { db, id, split, share } = await setup();
+  await split([{ person: "Shikhar", amount_paise: 30000 }]);
+  const debt = (await db.query<{ id: number }>(`select id from public.owed where transaction_id = ${id}`)).rows[0].id;
+  await db.query("select public.settle_debt($1, $2)", [debt, 20000]);
+  assertEquals((await db.query(
+    `select transaction_id::int as t, person, amount_paise::int as amt, settled_at is not null as settled from public.owed order by settled, id`,
+  )).rows, [
+    { t: id, person: "Shikhar", amt: 10000, settled: false },
+    { t: id, person: "Shikhar", amt: 20000, settled: true },
+  ]);
+  assertEquals(await share(), 30000);
+});
+
+Deno.test("settle_debt keeps the note on a hand-added debt and rejects amounts outside 1..open", async () => {
+  const { db } = await setup();
+  const debt = (await db.query<{ id: number }>(
+    "insert into public.owed (person, amount_paise, note) values ('Shikhar', 14000, 'Before December') returning id",
+  )).rows[0].id;
+  await assertRejects(() => db.query("select public.settle_debt($1, $2)", [debt, 0]));
+  await assertRejects(() => db.query("select public.settle_debt($1, $2)", [debt, 14001]));
+  await db.query("select public.settle_debt($1, $2)", [debt, 4000]);
+  assertEquals((await db.query(`select amount_paise::int as amt, note, settled_at is not null as settled from public.owed order by settled`)).rows, [
+    { amt: 10000, note: "Before December", settled: false },
+    { amt: 4000, note: "Before December", settled: true },
+  ]);
+});
+
+Deno.test("anon cannot call settle_debt", async () => {
+  const { db } = await setup();
+  const debt = (await db.query<{ id: number }>("insert into public.owed (person, amount_paise) values ('X', 100) returning id")).rows[0].id;
+  await db.exec("set role anon;");
+  await assertRejects(() => db.query("select public.settle_debt($1, $2)", [debt, 100]));
+  await db.exec("reset role;");
+});

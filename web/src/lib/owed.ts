@@ -29,14 +29,3 @@ export function openByPerson(list: Owed[]): PersonDebt[] {
   }
   return [...m.values()].sort((a, b) => b.total - a.total);
 }
-
-// Open debts a received amount could settle: a person's whole open total, or one exact debt. Name matches first.
-export function matchRepayment(credit: { amount_paise: number; payee: string | null }, open: Owed[]): PersonDebt[] {
-  const sender = (credit.payee ?? "").toLowerCase();
-  const named = (person: string) => person.toLowerCase().split(/\s+/).some((w) => w.length >= 3 && sender.includes(w));
-  const out: PersonDebt[] = openByPerson(open).filter((p) => p.items.length > 1 && p.total === credit.amount_paise);
-  for (const o of open) {
-    if (!o.settled_at && o.amount_paise === credit.amount_paise) out.push({ person: o.person.trim(), total: o.amount_paise, items: [o] });
-  }
-  return out.sort((a, b) => Number(named(b.person)) - Number(named(a.person)));
-}
