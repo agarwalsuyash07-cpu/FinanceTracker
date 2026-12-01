@@ -180,3 +180,7 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **Lending date** (`lentOn` in lib/owed.ts): the payment's IST day when the debt has one, else `owed.lent_on` (new, nullable; migration `owed_lent_on`), else the IST day it was added. DebtSheet has a "Date lent" field (defaults to today). Who owes me shows the date on each open debt, "since <oldest>" on each person, "lent … · paid …" in Paid back, and sorts each person's debts oldest first.
 - **`settle_debt` copies `lent_on`** to the paid-back part of a part payback (same migration redefines it), so the split-off row keeps its lending date (tested).
 - **The 10 pm push rolls stale due dates too** (decided 2026-12-02): `remind.ts` has its own copy of `nextDue` (the Edge Function can't import web code) and the push query now fetches `cycle`, so its pace warning counts the same subscriptions as the Budget page. Keep the two copies in step, as with the rest of the pace maths.
+
+## 2026-12-02 — Transactions shows Net
+
+- **Net replaces Spent on Transactions** (month header and each day header): money in minus my share of money out (`net` in lib/inbox.ts, tested). Transfers stay out, as with Spent. "+₹x" in green, "−₹x" in red, plain at zero. Budget and the Inbox still show Spent.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Txn } from "./db";
-import { inboxView, isTracked, tone } from "./inbox";
+import { inboxView, isTracked, net, tone } from "./inbox";
 
 let id = 0;
 const txn = (at: string, over: Partial<Txn> = {}): Txn => ({
@@ -54,5 +54,19 @@ describe("tone", () => {
     expect(tone(txn("2026-12-01T05:00:00Z"))).toBe("out");
     expect(tone(txn("2026-12-01T05:00:00Z", { direction: "credit" }))).toBe("in");
     expect(tone(txn("2026-12-01T05:00:00Z", { is_transfer: true }))).toBe("transfer");
+  });
+});
+
+describe("net", () => {
+  it("is money in minus my share of money out, transfers left out", () => {
+    const at = "2026-12-02T10:00:00Z";
+    const list = [
+      txn(at, { amount_paise: 30000, my_share_paise: 20000 }), // split: only my ₹200 counts
+      txn(at, { direction: "credit", amount_paise: 50000, my_share_paise: 50000 }),
+      txn(at, { amount_paise: 10000, is_transfer: true }),
+      txn(at, { direction: "credit", amount_paise: 5000, is_transfer: true }),
+    ];
+    expect(net(list)).toBe(30000);
+    expect(net(list.slice(0, 1))).toBe(-20000);
   });
 });

@@ -199,7 +199,3 @@ export async function saveBudget(ym: string, total: number, limits: Map<number, 
     must(await supabase.from("budgets").insert([...limits].map(([category_id, limit_paise]) => ({ category_id, month, limit_paise }))));
   }
 }
-
-// Spent = my share of debits that aren't transfers.
-export const spent = (txns: Txn[]) =>
-  txns.reduce((s, t) => (t.direction === "debit" && !t.is_transfer ? s + t.my_share_paise : s), 0);

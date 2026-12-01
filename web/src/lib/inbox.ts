@@ -29,3 +29,7 @@ export function inboxView(txns: Txn[], now = new Date()) {
     receivedToday: todays.reduce((s, t) => (tone(t) === "in" ? s + t.amount_paise : s), 0),
   };
 }
+
+// Net for a list: money in minus my share of money out. Transfers are just money moving between my accounts.
+export const net = (txns: Txn[]) =>
+  txns.reduce((s, t) => (tone(t) === "in" ? s + t.amount_paise : tone(t) === "out" ? s - t.my_share_paise : s), 0);

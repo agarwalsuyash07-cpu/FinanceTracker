@@ -3,8 +3,8 @@ import { EditSheet } from "../components/EditSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { TxnRow } from "../components/TxnRow";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth } from "../lib/dates";
-import { type Account, type Category, loadTxns, spent, type Txn } from "../lib/db";
-import { isTracked } from "../lib/inbox";
+import { type Account, type Category, loadTxns, type Txn } from "../lib/db";
+import { isTracked, net } from "../lib/inbox";
 import { signedINR } from "../lib/money";
 import { accountLabel } from "../lib/tickets";
 
@@ -69,8 +69,8 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
             </div>
             {txns && (
               <p className="text-right">
-                <span className="block text-[13px] text-dim">Spent</span>
-                <span className="font-num text-[22px] font-bold text-out">{signedINR(spent(txns), "out")}</span>
+                <span className="block text-[13px] text-dim">Net</span>
+                <NetAmount paise={net(txns)} className="text-[22px] font-bold" />
               </p>
             )}
           </div>
@@ -114,7 +114,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
           <section key={day} aria-label={dayLabel(day)}>
             <h2 className="sticky top-0 z-10 flex justify-between border-b border-seam bg-satchel px-4 py-2 text-[13px] font-semibold text-muted">
               <span>{dayLabel(day)}</span>
-              <span className="font-num text-[14px] text-out">{signedINR(spent(list), "out")}</span>
+              <NetAmount paise={net(list)} className="text-[14px]" />
             </h2>
             <ul>
               {list.map((t) => (
@@ -150,6 +150,12 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
       )}
     </section>
   );
+}
+
+// Money in minus my share out: "+" in green, "−" in red, plain when it's zero.
+function NetAmount({ paise, className }: { paise: number; className: string }) {
+  const t = paise > 0 ? "in" : paise < 0 ? "out" : "transfer";
+  return <span className={`font-num ${className} ${t === "in" ? "text-in" : t === "out" ? "text-out" : "text-dim"}`}>{signedINR(Math.abs(paise), t)}</span>;
 }
 
 function ListSkeleton() {

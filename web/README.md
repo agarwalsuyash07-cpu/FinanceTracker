@@ -97,7 +97,7 @@ web/
 | `AddCash` | `addCash` | Keypad (`keypad`/`toPaise`) → category ticket → optional note/split. Saved as confirmed. |
 | `Budget` | `loadBudget` → `budgetView` | Month nav, projection, run-out date, category bars; edit via `BudgetSheet` → `saveBudget`; Subscriptions list (`nextDue`, `subsPerMonth`) edited via `SubscriptionSheet` → `saveSub` |
 | `Owed` | `loadOwedData`, `settleOwed`, `addDebt` | Manual: open debts by person (`openByPerson`); name a split via `AssignSheet` → `setSplit`; add/edit by hand via `DebtSheet`; "Paid back" (all or part) via `PaybackSheet` → `settle_debt` |
-| `Transactions` | `loadTxns`, `spent` | One IST month, or search across all months; category/account filters; sign out |
+| `Transactions` | `loadTxns`, `net` | One IST month, or search across all months; category/account filters; Net (money in − my share out) per month and per day; sign out |
 
 ### Components
 
