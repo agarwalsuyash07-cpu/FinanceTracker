@@ -49,6 +49,9 @@ export function budgetView({ month, now, txns, total, limits, subs }: {
     })
     .sort((a, b) => b.spent - a.spent);
   const limitsSum = [...limits.values()].reduce((s, l) => s + l, 0);
+  // Today's spend is already in `spent`, so spread what's left over the days after today.
+  const remaining = Math.max(0, total - spent);
+  const daysLeft = days - elapsed;
 
   return {
     days,
@@ -61,7 +64,7 @@ export function budgetView({ month, now, txns, total, limits, subs }: {
     projected,
     over: projected - total,
     runOutOn,
-    safePerDay: current ? Math.floor(Math.max(0, total - spent) / (days - elapsed + 1)) : 0,
+    safePerDay: !current ? 0 : daysLeft > 0 ? Math.round(remaining / daysLeft) : remaining,
     categories,
     limitsSum,
     limitsOverTotal: limitsSum > total,

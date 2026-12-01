@@ -154,3 +154,7 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **Keys**: VAPID pair generated locally; private half is the `VAPID_KEYS` secret (base64 JWK JSON, gitignored `.env`); public half is in web/src/lib/push.ts. JWT `sub` is the app URL, not an email.
 - **Device**: `push_subscriptions(endpoint, p256dh, auth)`, owner-only RLS. The Inbox shows a "Turn on" prompt until enabled (iOS asks for permission only from a tap, and only in the home-screen app); the app re-saves the subscription on each open in case it rotated. Turning off = iPhone Settings → Notifications.
 - **Service worker**: `public/push-sw.js` imported into the Workbox SW; tapping the notification focuses or opens the app.
+
+## 2026-12-01 — Bug fixes
+
+- **Safe per day = what's left ÷ days after today**, rounded to the paisa (`Math.round`, was `Math.floor`). Today's spend is already in Spent, so today no longer counts as a day left; on the last day it shows everything left; overspent shows ₹0. Label stays "Safe per day": "Safe per day from tomorrow" wraps to two lines in the 3-column grid at 390px. `remind.ts` has no safe-per-day maths, so the push is unchanged.

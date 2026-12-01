@@ -40,8 +40,18 @@ describe("budgetView", () => {
   it("finds the day the budget would run out, subscriptions included", () => {
     expect(v.runOutOn).toBe("2026-12-26");
   });
-  it("gives safe-to-spend per day over the days left, today included", () => {
-    expect(v.safePerDay).toBe(45454);
+  it("gives safe-to-spend per day over the days after today, rounded to the paisa", () => {
+    expect(v.safePerDay).toBe(47619); // ₹10,000 left / 21 days
+    expect(budgetView({ ...base, total: 1500011 }).safePerDay).toBe(47620); // 47619.57 rounds up, not floored
+  });
+  it("spreads safe-to-spend over the rest of the month on the 1st", () => {
+    expect(budgetView({ ...base, now: new Date("2026-12-01T06:30:00Z") }).safePerDay).toBe(33333); // 30 days after the 1st
+  });
+  it("gives everything left as safe-to-spend on the last day", () => {
+    expect(budgetView({ ...base, now: new Date("2026-12-31T06:30:00Z") }).safePerDay).toBe(1000000);
+  });
+  it("gives zero safe-to-spend when already overspent", () => {
+    expect(budgetView({ ...base, total: 400000 }).safePerDay).toBe(0);
   });
   it("lists category spend against limits, warning at 80%", () => {
     expect(v.categories.map((c) => [c.id, c.spent, c.limit, c.warn])).toEqual([
