@@ -2,7 +2,17 @@ import { istDayKey } from "./dates";
 import type { Txn } from "./db";
 import { TRACK_FROM, tone } from "./inbox";
 
-export type Sub = { merchant: string; amount_paise: number; next_due: string };
+export type Sub = {
+  id: number;
+  merchant: string;
+  amount_paise: number;
+  cycle: "monthly" | "yearly";
+  next_due: string | null;
+  last_charged: string | null;
+  account_id: number | null;
+  active: boolean;
+  mandate_id: string | null;
+};
 export type CategoryLine = { id: number | null; spent: number; limit: number | null; warn: boolean };
 
 const daysIn = (ym: string) => {
@@ -27,7 +37,12 @@ export function budgetView({ month, now, txns, total, limits, subs }: {
   const mine = txns.filter((t) => tone(t) === "out" && istDayKey(t.occurred_at).slice(0, 7) === month);
   const spent = mine.reduce((s, t) => s + t.my_share_paise, 0);
   const avgPerDay = elapsed ? Math.round(spent / elapsed) : 0;
-  const upcomingSubs = current ? subs.filter((s) => s.next_due > today && s.next_due.slice(0, 7) === month) : [];
+  const upcomingSubs = current
+    ? subs.flatMap((s) => {
+      const due = s.active ? nextDue(s, today) : null;
+      return due && due > today && due.slice(0, 7) === month ? [{ ...s, next_due: due }] : [];
+    })
+    : [];
 
   // Walk the rest of the month at today's pace, adding subscriptions on their due day.
   let cum = spent;
@@ -104,3 +119,20 @@ export function dayRecap({ day, txns, total }: { day: string; txns: Txn[]; total
   const a = dayAllowance({ day, txns, total });
   return { spent: share(list), count: list.length, top: { id, spent }, vsAllowance: a ? a.allowance - a.spent : null };
 }
+
+// The next charge on or after today. A stale date (no bank email moved it on) rolls forward by its cycle,
+// counted from the original day so month ends clamp without drifting (31 Oct → 30 Nov → 31 Dec). Not written back.
+export function nextDue(s: Pick<Sub, "cycle" | "next_due">, today: string): string | null {
+  if (!s.next_due) return null;
+  const [y, m, d] = s.next_due.split("-").map(Number);
+  const step = s.cycle === "yearly" ? 12 : 1;
+  for (let k = 0; ; k++) {
+    const ym = new Date(Date.UTC(y, m - 1 + k * step, 1)).toISOString().slice(0, 7);
+    const key = `${ym}-${String(Math.min(d, daysIn(ym))).padStart(2, "0")}`;
+    if (key >= today) return key;
+  }
+}
+
+// What active subscriptions cost per month; a yearly one counts as a twelfth, rounded to the paisa.
+export const subsPerMonth = (subs: Sub[]) =>
+  subs.reduce((t, s) => (!s.active ? t : t + (s.cycle === "yearly" ? Math.round(s.amount_paise / 12) : s.amount_paise)), 0);

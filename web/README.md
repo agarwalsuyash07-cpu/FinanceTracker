@@ -95,7 +95,7 @@ web/
 | `Login` | `supabase.auth.signInWithPassword` | Password, not magic link (iOS PWA storage, see decisions M3) |
 | `Inbox` | `loadInbox` → `inboxView` | Today's ledger + "Left from <day>" pending groups; opens `SortSheet`, `EditSheet`; shows `BudgetLine`, `ReminderPrompt` |
 | `AddCash` | `addCash` | Keypad (`keypad`/`toPaise`) → category ticket → optional note/split. Saved as confirmed. |
-| `Budget` | `loadBudget` → `budgetView` | Month nav, projection, run-out date, category bars; edit via `BudgetSheet` → `saveBudget` |
+| `Budget` | `loadBudget` → `budgetView` | Month nav, projection, run-out date, category bars; edit via `BudgetSheet` → `saveBudget`; Subscriptions list (`nextDue`, `subsPerMonth`) edited via `SubscriptionSheet` → `saveSub` |
 | `Owed` | `loadOwedData`, `settleOwed`, `addDebt` | Manual: open debts by person (`openByPerson`); name a split via `AssignSheet` → `setSplit`; add/edit by hand via `DebtSheet`; "Paid back" (all or part) via `PaybackSheet` → `settle_debt` |
 | `Transactions` | `loadTxns`, `spent` | One IST month, or search across all months; category/account filters; sign out |
 
@@ -123,7 +123,7 @@ web/
 | `dates.ts` | IST helpers: `istDayKey`, `monthRange` (IST month → UTC range), labels, `<input>` conversion | ✓ |
 | `money.ts` | Paise ↔ display (`formatINR`, `signedINR`, Indian grouping), keypad input, `toPaise` | ✓ |
 | `inbox.ts` | `TRACK_FROM`, `isTracked`, `tone`, `inboxView` (today / leftovers / sort queue / day totals) | ✓ |
-| `budget.ts` | `budgetView`: spent, pace, projection with subscriptions, run-out day, category warnings | ✓ |
+| `budget.ts` | `budgetView`: spent, pace, projection with subscriptions, run-out day, category warnings; `dayAllowance`, `dayRecap` (Inbox); `nextDue`, `subsPerMonth` | ✓ |
 | `owed.ts` | `equalSplit`, `openByPerson`, `debtLabel`, `splitTag` (row tag) | ✓ |
 | `push.ts` | VAPID public key, subscribe and save to `push_subscriptions` | — |
 | `tickets.ts` | Category → ticket colour, account label, `isLent` | — |

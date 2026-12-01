@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetView, dayAllowance, dayRecap } from "./budget";
+import { budgetView, dayAllowance, dayRecap, nextDue, type Sub, subsPerMonth } from "./budget";
 import type { Txn } from "./db";
 
 let id = 0;
@@ -7,6 +7,10 @@ const txn = (at: string, paise: number, over: Partial<Txn> = {}): Txn => ({
   id: ++id, account_id: 1, direction: "debit", amount_paise: paise, my_share_paise: paise, occurred_at: at,
   payee: "X", vpa_masked: null, category_id: 1, note: null, status: "confirmed", source: "email",
   is_transfer: false, is_split: false, subscription_id: null, ...over,
+});
+
+const sub = (merchant: string, amount_paise: number, next_due: string | null, over: Partial<Sub> = {}): Sub => ({
+  id: ++id, merchant, amount_paise, cycle: "monthly", next_due, last_charged: null, account_id: 2, active: true, mandate_id: null, ...over,
 });
 
 const NOW = new Date("2026-12-10T06:30:00Z"); // 12:00 IST, 10 Dec: day 10 of 31
@@ -19,7 +23,7 @@ const txns = [
 const base = {
   month: "2026-12", now: NOW, txns, total: 1500000,
   limits: new Map([[1, 350000], [3, 900000]]),
-  subs: [{ merchant: "Anthropic", amount_paise: 239900, next_due: "2026-12-24" }, { merchant: "Old", amount_paise: 999, next_due: "2026-12-05" }],
+  subs: [sub("Anthropic", 239900, "2026-12-24"), sub("Old", 999, "2026-11-05")], // Old rolls to 5 Dec, already past on the 10th
 };
 
 describe("budgetView", () => {
@@ -135,5 +139,46 @@ describe("dayRecap", () => {
   });
   it("has no allowance comparison without a budget", () => {
     expect(dayRecap({ day: "2026-12-09", txns, total: null })!.vsAllowance).toBe(null);
+  });
+});
+
+describe("nextDue", () => {
+  it("keeps a date that's today or later", () => {
+    expect(nextDue({ cycle: "monthly", next_due: "2026-12-18" }, "2026-12-02")).toBe("2026-12-18");
+    expect(nextDue({ cycle: "monthly", next_due: "2026-12-02" }, "2026-12-02")).toBe("2026-12-02");
+  });
+  it("rolls a stale monthly date forward a month at a time", () => {
+    expect(nextDue({ cycle: "monthly", next_due: "2026-10-18" }, "2026-12-02")).toBe("2026-12-18");
+  });
+  it("clamps to the month end without drifting (31 Oct → 28 Feb, not the 28th forever)", () => {
+    expect(nextDue({ cycle: "monthly", next_due: "2026-10-31" }, "2027-02-10")).toBe("2027-02-28");
+    expect(nextDue({ cycle: "monthly", next_due: "2026-10-31" }, "2027-03-01")).toBe("2027-03-31");
+  });
+  it("rolls yearly dates a year at a time, 29 Feb clamped", () => {
+    expect(nextDue({ cycle: "yearly", next_due: "2025-10-15" }, "2026-12-02")).toBe("2027-10-15");
+    expect(nextDue({ cycle: "yearly", next_due: "2024-02-29" }, "2025-03-01")).toBe("2026-02-28");
+  });
+  it("is null without a date", () => {
+    expect(nextDue({ cycle: "monthly", next_due: null }, "2026-12-02")).toBe(null);
+  });
+});
+
+describe("subscriptions", () => {
+  const spotify = sub("Spotify", 6900, "2026-12-18");
+  const notability = sub("Notability", 79900, "2027-10-15", { cycle: "yearly" });
+  const paused = sub("Paused", 239900, "2026-12-20", { active: false });
+  it("totals per month with yearly ÷ 12 rounded to the paisa, paused left out", () => {
+    expect(subsPerMonth([spotify, notability, paused])).toBe(6900 + 6658);
+  });
+  it("projects only active subscriptions due later this month, using rolled-forward dates", () => {
+    const stale = sub("Stale", 5000, "2026-10-20"); // rolls to 20 Dec
+    const v = budgetView({ ...base, subs: [spotify, notability, paused, stale] });
+    expect(v.upcomingSubs.map((s) => [s.merchant, s.next_due])).toEqual([["Spotify", "2026-12-18"], ["Stale", "2026-12-20"]]);
+    expect(v.projected).toBe(500000 + 50000 * 21 + 6900 + 5000);
+  });
+  it("counts a yearly subscription only in the month it's due", () => {
+    const dueNow = sub("Yearly", 79900, "2025-12-20", { cycle: "yearly" });
+    expect(budgetView({ ...base, subs: [dueNow] }).upcomingSubs.map((s) => s.next_due)).toEqual(["2026-12-20"]);
+    expect(budgetView({ ...base, subs: [notability] }).upcomingSubs).toEqual([]);
   });
 });

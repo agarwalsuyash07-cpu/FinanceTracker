@@ -142,7 +142,7 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **Carry-forward at read time**: the plan for a month = the latest `month_budgets` row on or before it, plus that same month's category limits. No copy job; editing a month writes that month's rows. Clearing all category limits for a month sticks (limits come from the plan's own month).
 - **Spent** = my share of debits that aren't transfers, from 1 Dec (tracked) only. Card spends count on the day made; money in never reduces spending.
 - **Projection** (web/src/lib/budget.ts, unit-tested): average per elapsed IST day × days left, plus active subscriptions whose `next_due` is later this month, walked day by day to find the run-out date.
-- **Early estimate**: days 1–4 show the projection muted with no over-budget alarm (on Budget or the Inbox line), since one big day swings it. No "last month" until January (December is the first tracked month).
+- **Early estimate**: days 1–4 show the projection muted with no over-budget alarm (on Budget or the Inbox line), since one big day swings it. (A "Last month" stat was planned here; removed in Step 2: pages.)
 - **Warnings (in-app)**: Budget shows red bar/amounts at ≥80% and over; Inbox shows one line when the month is projected over budget (after day 4) or a category passes 80% of its limit. The 10 pm push carries the same warning (see Push).
 - **Tabs final**: Inbox · Budget · Who owes me · Transactions.
 
@@ -172,3 +172,8 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **Yesterday recap** replaces the empty-today paragraph (kept below it, smaller): my share spent, payments, top category, and over/under yesterday's own allowance (`dayRecap`). Hidden before 1 Dec; "Nothing spent yesterday" when there were none.
 - **One budget load for the Inbox**: it calls `loadBudget(currentMonth())` once and hands it to both the card and `BudgetLine` (which no longer loads its own copy). On the 1st, yesterday is last month, so it also calls `loadBudget(last month)` when that month was tracked: yesterday's allowance needs that month's total and its earlier days, which only that call has.
 - **Demo**: `?quiet` hides today's demo rows to show the empty-day Inbox; three rows were added for yesterday.
+- **Budget stats are two boxes**: Per day so far and Safe per day. "Last month" and its data path (`prevTxns`, `prevAvg`) are gone.
+- **Subscriptions live on the Budget page** (below Categories): monthly total (yearly ÷ 12, rounded to the paisa; paused left out) and an Add button; each row shows name, ₹/month or ₹/year, "next 18 Dec" (year added when it isn't this year), and the account; paused ones sink to the bottom, dimmed. `SubscriptionSheet` adds/edits/pauses/deletes (two-tap "Delete subscription"). Deleting one that a payment links to just unlinks it (`on delete set null`).
+- **Stale due dates roll forward at read time** (`nextDue` in lib/budget.ts): a `next_due` before today moves on by its cycle until it's today or later, counted from the original day so month ends don't drift (31 Oct → 30 Nov → 31 Dec → 28 Feb). Used for the rows and for the `budgetView` projection; never written back by itself. The edit sheet opens with the rolled date, so saving it stores that date.
+- **Projection**: unchanged rule (active subscriptions due after today, this month), fed with rolled dates; a yearly one counts only in its due month. `loadBudget` now loads every subscription (paused too) with all columns, sorted by name.
+

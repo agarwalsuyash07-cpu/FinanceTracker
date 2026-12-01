@@ -45,7 +45,11 @@ const tables: Record<string, Record<string, unknown>[]> = {
     { category_id: 1, month: `${todayIst.slice(0, 7)}-01`, limit_paise: 120000 },
     { category_id: 3, month: `${todayIst.slice(0, 7)}-01`, limit_paise: 200000 },
   ],
-  subscriptions: [{ merchant: "Music streaming", amount_paise: 14900, next_due: `${todayIst.slice(0, 7)}-24`, active: true }],
+  subscriptions: [
+    { id: 1, merchant: "Music streaming", amount_paise: 14900, cycle: "monthly", next_due: `${todayIst.slice(0, 7)}-24`, active: true },
+    { id: 2, merchant: "Notes app", amount_paise: 79900, cycle: "yearly", next_due: "2027-10-15", active: true },
+    { id: 3, merchant: "Photo editor", amount_paise: 9900, cycle: "monthly", next_due: "2026-10-05", active: false },
+  ].map((s) => ({ ...s, last_charged: null, account_id: s.id === 2 ? 1 : 2, mandate_id: null })),
   owed: [
     [1, 5, "Rahul", 2000, null],
     [2, 5, "Priya", 2000, today("00:30")],

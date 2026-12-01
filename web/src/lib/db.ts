@@ -1,5 +1,5 @@
 import type { Sub } from "./budget";
-import { istDayKey, monthRange, shiftMonth } from "./dates";
+import { istDayKey, monthRange } from "./dates";
 import { TRACK_FROM } from "./inbox";
 import type { Owed } from "./owed";
 import { supabase } from "./supabase";
@@ -148,7 +148,7 @@ export async function settleDebt(id: number, amountPaise: number) {
   must(await supabase.rpc("settle_debt", { p_id: id, p_amount: amountPaise }));
 }
 
-export type Budget = { total: number | null; limits: Map<number, number>; txns: Txn[]; prevTxns: Txn[]; subs: Sub[] };
+export type Budget = { total: number | null; limits: Map<number, number>; txns: Txn[]; subs: Sub[] };
 
 const tracked = (from: string) => (from < istStart(TRACK_FROM) ? istStart(TRACK_FROM) : from);
 const monthTxns = async (ym: string) => {
@@ -158,12 +158,10 @@ const monthTxns = async (ym: string) => {
 
 // The plan in force for a month = the latest month_budgets row on or before it, with that same month's category limits.
 export async function loadBudget(ym: string): Promise<Budget> {
-  const prev = shiftMonth(ym, -1);
-  const [plan, txns, prevTxns, subs] = await Promise.all([
+  const [plan, txns, subs] = await Promise.all([
     supabase.from("month_budgets").select("month,total_paise").lte("month", `${ym}-01`).order("month", { ascending: false }).limit(1),
     monthTxns(ym),
-    prev >= TRACK_FROM.slice(0, 7) ? monthTxns(prev) : Promise.resolve([] as Txn[]),
-    supabase.from("subscriptions").select("merchant,amount_paise,next_due").eq("active", true),
+    supabase.from("subscriptions").select(SUB_COLS).order("merchant"),
   ]);
   const row = must<{ month: string; total_paise: number }[]>(plan)[0];
   const limits = row
@@ -175,9 +173,20 @@ export async function loadBudget(ym: string): Promise<Budget> {
     total: row?.total_paise ?? null,
     limits: new Map(limits.map((l) => [l.category_id, l.limit_paise])),
     txns,
-    prevTxns,
-    subs: must<Sub[]>(subs).filter((s) => s.next_due),
+    subs: must<Sub[]>(subs),
   };
+}
+
+const SUB_COLS = "id,merchant,amount_paise,cycle,next_due,last_charged,account_id,active,mandate_id";
+export type SubPatch = Pick<Sub, "merchant" | "amount_paise" | "cycle" | "next_due" | "account_id" | "active">;
+
+// Subscriptions added or edited by hand; bank e-mandate emails keep updating the ones they're linked to.
+export async function saveSub(id: number | null, patch: SubPatch) {
+  must(await (id === null ? supabase.from("subscriptions").insert(patch) : supabase.from("subscriptions").update(patch).eq("id", id)));
+}
+
+export async function deleteSub(id: number) {
+  must(await supabase.from("subscriptions").delete().eq("id", id));
 }
 
 export async function saveBudget(ym: string, total: number, limits: Map<number, number>) {

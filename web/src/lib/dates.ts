@@ -35,3 +35,9 @@ export function monthRange(ym: string): [string, string] {
   const [y, m] = ym.split("-").map(Number);
   return [new Date(Date.UTC(y, m - 1, 1) - IST_MS).toISOString(), new Date(Date.UTC(y, m, 1) - IST_MS).toISOString()];
 }
+
+// "18 Dec", or "15 Oct 2027" when it isn't this year.
+export function shortDate(key: string, today: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]}${key.slice(0, 4) === today.slice(0, 4) ? "" : ` ${y}`}`;
+}

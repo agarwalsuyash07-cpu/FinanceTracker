@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { BudgetSheet } from "../components/BudgetSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
-import { budgetView } from "../lib/budget";
-import { currentMonth, dayLabel, monthLabel, shiftMonth } from "../lib/dates";
-import { type Budget as BudgetData, type Category, loadBudget } from "../lib/db";
+import { SubscriptionSheet } from "../components/SubscriptionSheet";
+import { budgetView, nextDue, type Sub, subsPerMonth } from "../lib/budget";
+import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth, shortDate } from "../lib/dates";
+import { type Account, type Budget as BudgetData, type Category, loadBudget } from "../lib/db";
 import { TRACK_FROM } from "../lib/inbox";
 import { formatINR, signedINR } from "../lib/money";
-import { isLent, ticketColor } from "../lib/tickets";
+import { accountLabel, isLent, ticketColor } from "../lib/tickets";
 
 const lastDay = (ym: string, days: number) => `${ym}-${String(days).padStart(2, "0")}`;
 const longDate = (key: string) => dayLabel(key, new Date(0)); // always "Thu 31 Dec", never "Today"
+const inr = (p: number) => formatINR(p).replace(/\.00$/, "");
 
 // This month's spend against the plan, where the pace is heading, and per-category limits.
-export function Budget({ categories }: { categories: Category[] }) {
+export function Budget({ categories, accounts }: { categories: Category[]; accounts: Account[] }) {
   const [month, setMonth] = useState(currentMonth());
   const [data, setData] = useState<BudgetData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [subSheet, setSubSheet] = useState<Sub | "new" | null>(null);
 
   const reload = useCallback(() => {
     loadBudget(month)
@@ -30,9 +33,9 @@ export function Budget({ categories }: { categories: Category[] }) {
 
   const [now] = useState(() => new Date());
   const v = data?.total ? budgetView({ month, now, txns: data.txns, total: data.total, limits: data.limits, subs: data.subs }) : null;
-  const prevAvg = data && data.prevTxns.length
-    ? budgetView({ month: shiftMonth(month, -1), now, txns: data.prevTxns, total: 1, limits: new Map(), subs: [] }).avgPerDay
-    : null;
+  const today = istDayKey(now.toISOString());
+  // Active first; paused ones sink to the bottom, dimmed.
+  const subs = data ? [...data.subs].sort((a, b) => Number(b.active) - Number(a.active)) : [];
   const pct = v && data?.total ? Math.min(100, Math.round((v.spent / data.total) * 100)) : 0;
   const hot = v && data?.total ? v.spent >= data.total * 0.8 || v.over > 0 : false;
   const cat = (id: number | null) => categories.find((c) => c.id === id);
@@ -102,9 +105,8 @@ export function Budget({ categories }: { categories: Category[] }) {
             </article>
           )}
 
-          <dl className="mx-4 mt-4 grid grid-cols-3 gap-2">
+          <dl className="mx-4 mt-4 grid grid-cols-2 gap-2">
             <Stat label="Per day so far" value={formatINR(v.avgPerDay)} />
-            <Stat label="Last month"value={prevAvg !== null ? `${formatINR(prevAvg)}/day` : "Not yet"} />
             {v.current && <Stat label="Safe per day" value={formatINR(v.safePerDay)} strong />}
           </dl>
 
@@ -134,6 +136,52 @@ export function Budget({ categories }: { categories: Category[] }) {
             </ul>
           </section>
         </>
+      )}
+
+      {data && (
+        <section aria-label="Subscriptions" className="mt-5 pb-4">
+          <div className="flex items-center justify-between border-b border-seam py-1 pl-4 pr-2">
+            <h2 className="text-[13px] font-semibold text-muted">Subscriptions</h2>
+            <span className="flex items-center gap-3">
+              <span className="font-num text-[16px] font-bold">{inr(subsPerMonth(subs))}<span className="font-sans text-[13px] font-normal text-dim">/month</span></span>
+              <button type="button" onClick={() => setSubSheet("new")} className="min-h-11 rounded-full border border-seam px-4 text-[14px] font-semibold">Add</button>
+            </span>
+          </div>
+          {subs.length === 0 && <p className="px-4 pt-4 text-[16px] text-muted">No subscriptions yet.</p>}
+          <ul>
+            {subs.map((s) => {
+              const due = nextDue(s, today);
+              return (
+                <li key={s.id}>
+                  <button type="button" onClick={() => setSubSheet(s)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left active:bg-rack">
+                    <span className="min-w-0 flex-1">
+                      <span className={`block truncate text-[16px] font-semibold ${s.active ? "" : "text-dim"}`}>{s.merchant}</span>
+                      <span className="block truncate text-[14px] text-dim">
+                        {!s.active ? "Paused" : due ? `next ${shortDate(due, today)}` : "No date"} · {accountLabel(accounts.find((a) => a.id === s.account_id))}
+                      </span>
+                    </span>
+                    <span className={`shrink-0 font-num text-[17px] font-bold ${s.active ? "" : "text-dim"}`}>
+                      {inr(s.amount_paise)}<span className="font-sans text-[13px] font-normal text-dim">/{s.cycle === "yearly" ? "year" : "month"}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {subSheet && (
+        <SubscriptionSheet
+          sub={subSheet === "new" ? null : subSheet}
+          due={subSheet === "new" ? null : nextDue(subSheet, today)}
+          accounts={accounts}
+          onClose={() => setSubSheet(null)}
+          onSaved={() => {
+            setSubSheet(null);
+            reload();
+          }}
+        />
       )}
 
       {editing && data && (

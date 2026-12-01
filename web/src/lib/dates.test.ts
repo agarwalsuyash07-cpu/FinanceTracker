@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel, fromIstInput, istDayKey, istTime, monthRange, toIstInput } from "./dates";
+import { dayLabel, fromIstInput, istDayKey, istTime, monthRange, toIstInput, shortDate } from "./dates";
 
 describe("IST dates", () => {
   it("keys a timestamp by its IST calendar day", () => {
@@ -22,5 +22,12 @@ describe("IST dates", () => {
   it("gives a month's IST bounds as UTC instants", () => {
     expect(monthRange("2026-11")).toEqual(["2026-10-31T18:30:00.000Z", "2026-11-30T18:30:00.000Z"]);
     expect(monthRange("2026-12")[1]).toBe("2026-12-31T18:30:00.000Z");
+  });
+});
+
+describe("shortDate", () => {
+  it("drops the year when it's this year", () => {
+    expect(shortDate("2026-12-18", "2026-12-02")).toBe("18 Dec");
+    expect(shortDate("2027-10-15", "2026-12-02")).toBe("15 Oct 2027");
   });
 });
