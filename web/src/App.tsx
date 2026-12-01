@@ -53,7 +53,7 @@ function Shell() {
   return (
     <div className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)]">
       <main className="flex flex-1 flex-col pb-[calc(64px+env(safe-area-inset-bottom))]">
-        {tab === "inbox" && <Inbox key={inboxKey} categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} />}
+        {tab === "inbox" && <Inbox key={inboxKey} categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} onOpenBudget={() => setTab("budget")} />}
         {tab === "budget" && <Budget categories={categories} />}
         {tab === "owed" && <Owed categories={categories} accounts={accounts} notify={notify} />}
         {tab === "list" && <Transactions categories={categories} accounts={accounts} onSignOut={() => supabase.auth.signOut()} />}

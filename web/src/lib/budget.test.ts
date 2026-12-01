@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetView } from "./budget";
+import { budgetView, dayAllowance, dayRecap } from "./budget";
 import type { Txn } from "./db";
 
 let id = 0;
@@ -77,5 +77,63 @@ describe("budgetView", () => {
     expect(past.elapsed).toBe(31);
     expect(past.projected).toBe(past.spent);
     expect(past.runOutOn).toBe(null);
+  });
+});
+
+describe("dayAllowance", () => {
+  const ist = (day: string, hhmm = "12:00") => new Date(`${day}T${hhmm}:00+05:30`).toISOString();
+  const plan = { total: 1500000, txns: [txn(ist("2026-12-02"), 300000), txn(ist("2026-12-09"), 250000, { my_share_paise: 200000 })] };
+  it("is null without a budget for the month", () => {
+    expect(dayAllowance({ day: "2026-12-10", txns: plan.txns, total: null })).toBe(null);
+  });
+  it("on the 1st spreads the whole budget over every day of the month", () => {
+    const a = dayAllowance({ day: "2026-12-01", txns: [txn(ist("2026-12-01"), 10000)], total: 1500000 })!;
+    expect([a.allowance, a.spent, a.left, a.usedUp]).toEqual([48387, 10000, 38387, false]); // 15,000 / 31
+  });
+  it("mid-month spreads what's left before today over today and the days after", () => {
+    const a = dayAllowance({ day: "2026-12-10", txns: [...plan.txns, txn(ist("2026-12-10", "08:00"), 20000)], total: 1500000 })!;
+    expect([a.allowance, a.spent, a.left]).toEqual([45455, 20000, 25455]); // 10,000 / 22 days, rounded
+  });
+  it("ignores money in, transfers and anything before tracking began", () => {
+    const noise = [txn(ist("2026-12-03"), 90000, { direction: "credit" }), txn(ist("2026-12-04"), 90000, { is_transfer: true }), txn(ist("2026-11-30"), 90000)];
+    expect(dayAllowance({ day: "2026-12-10", txns: [...plan.txns, ...noise], total: 1500000 })!.allowance).toBe(45455);
+  });
+  it("on the last day everything left is today's", () => {
+    expect(dayAllowance({ day: "2026-12-31", txns: plan.txns, total: 1500000 })!.allowance).toBe(1000000);
+  });
+  it("goes negative when today is overspent", () => {
+    const a = dayAllowance({ day: "2026-12-10", txns: [...plan.txns, txn(ist("2026-12-10"), 60000)], total: 1500000 })!;
+    expect([a.left, a.usedUp]).toEqual([-14545, false]);
+  });
+  it("flags the month's budget as used up, with how far over", () => {
+    const a = dayAllowance({ day: "2026-12-10", txns: [...plan.txns, txn(ist("2026-12-10"), 10000)], total: 400000 })!;
+    expect([a.allowance, a.usedUp, a.overMonth]).toEqual([0, true, 110000]);
+  });
+});
+
+describe("dayRecap", () => {
+  const ist = (day: string, hhmm = "12:00") => new Date(`${day}T${hhmm}:00+05:30`).toISOString();
+  const txns = [
+    txn(ist("2026-12-02"), 300000),
+    txn(ist("2026-12-09", "09:00"), 12000, { category_id: 1 }),
+    txn(ist("2026-12-09", "13:00"), 40000, { category_id: 3, my_share_paise: 20000 }),
+    txn(ist("2026-12-09", "18:00"), 5000, { category_id: 1 }),
+    txn(ist("2026-12-09", "19:00"), 99999, { direction: "credit" }),
+  ];
+  it("is null for a day before tracking began", () => {
+    expect(dayRecap({ day: "2026-11-30", txns, total: 1500000 })).toBe(null);
+  });
+  it("counts nothing on a day with no payments", () => {
+    expect(dayRecap({ day: "2026-12-08", txns, total: 1500000 })).toEqual({ spent: 0, count: 0, top: null, vsAllowance: null });
+  });
+  it("sums my share, counts payments, finds the top category and compares with that day's allowance", () => {
+    const r = dayRecap({ day: "2026-12-09", txns, total: 1500000 })!;
+    expect(r.spent).toBe(37000);
+    expect(r.count).toBe(3);
+    expect(r.top).toEqual({ id: 3, spent: 20000 });
+    expect(r.vsAllowance).toBe(Math.round((1500000 - 300000) / 23) - 37000); // positive = under
+  });
+  it("has no allowance comparison without a budget", () => {
+    expect(dayRecap({ day: "2026-12-09", txns, total: null })!.vsAllowance).toBe(null);
   });
 });

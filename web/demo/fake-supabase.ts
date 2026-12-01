@@ -3,6 +3,9 @@ const iso = (d: string) => new Date(d).toISOString();
 // Today's rows sit a few minutes after IST midnight so the demo Inbox always has a "today".
 const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 const today = (hhmm: string) => iso(`${todayIst}T${hhmm}:00+05:30`);
+const yesterdayIst = new Date(Date.parse(`${todayIst}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const yesterday = (hhmm: string) => iso(`${yesterdayIst}T${hhmm}:00+05:30`);
+const quiet = location.search.includes("quiet"); // ?quiet = a day with no payments yet, for the Inbox recap
 
 const spend = ["Food:🍔", "Groceries:🛒", "Transport:🚌", "Shopping:🛍️", "Subscriptions:🔁", "Bills:🧾", "Entertainment:🎬", "Education:📚", "Health:💊", "Travel:✈️", "Gifts:🎁", "Other:📦", "Lent:💸"];
 const income = ["Allowance:💰", "Repayment:🤝", "Refund:↩️", "Other income:💵"];
@@ -29,11 +32,14 @@ const tables: Record<string, Record<string, unknown>[]> = {
     [10, 1, "debit", 90000, today("00:15"), "PIZZA PLACE", 1, "confirmed"],
     [11, 3, "debit", 40000, today("00:18"), null, 3, "confirmed"],
     [12, 1, "debit", 30000, today("00:25"), "SHIKHAR PANDEY", 13, "confirmed"],
+    [13, 1, "debit", 18000, yesterday("13:10"), "CAMPUS CANTEEN", 1, "confirmed"],
+    [14, 1, "debit", 6000, yesterday("09:40"), "METRO CARD RECHARGE", 3, "confirmed"],
+    [15, 1, "debit", 22000, yesterday("19:30"), "FRESH MART", 2, "confirmed"],
   ].map(([id, account_id, direction, amount_paise, at, payee, category_id, status]) => ({
     id, account_id, direction, amount_paise, my_share_paise: id === 12 ? 0 : id === 10 ? 35000 : amount_paise, occurred_at: iso(at as string), payee,
     vpa_masked: null, category_id, note: id === 6 ? "Chai with the lab group" : null, status, source: id === 6 || id === 11 ? "manual" : "email",
     is_transfer: false, is_split: [5, 10, 11, 12].includes(id as number), subscription_id: id === 4 ? 1 : null,
-  })),
+  })).filter((t) => !(quiet && (t.occurred_at as string) >= iso(`${todayIst}T00:00:00+05:30`))),
   month_budgets: [{ month: `${todayIst.slice(0, 7)}-01`, total_paise: 1500000 }],
   budgets: [
     { category_id: 1, month: `${todayIst.slice(0, 7)}-01`, limit_paise: 120000 },

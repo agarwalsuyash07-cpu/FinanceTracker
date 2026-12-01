@@ -1,6 +1,6 @@
 import { istDayKey } from "./dates";
 import type { Txn } from "./db";
-import { tone } from "./inbox";
+import { TRACK_FROM, tone } from "./inbox";
 
 export type Sub = { merchant: string; amount_paise: number; next_due: string };
 export type CategoryLine = { id: number | null; spent: number; limit: number | null; warn: boolean };
@@ -69,4 +69,38 @@ export function budgetView({ month, now, txns, total, limits, subs }: {
     limitsSum,
     limitsOverTotal: limitsSum > total,
   };
+}
+
+// My share of tracked money out, per IST day, for one month (the rule Spent uses everywhere).
+const outByDay = (txns: Txn[], month: string) => {
+  const m = new Map<string, Txn[]>();
+  for (const t of txns) {
+    const day = istDayKey(t.occurred_at);
+    if (tone(t) === "out" && day >= TRACK_FROM && day.slice(0, 7) === month) m.set(day, [...(m.get(day) ?? []), t]);
+  }
+  return m;
+};
+const share = (list: Txn[] = []) => list.reduce((s, t) => s + t.my_share_paise, 0);
+
+// A day's slice of the month budget: what was left before that day, spread over it and the days after.
+export function dayAllowance({ day, txns, total }: { day: string; txns: Txn[]; total: number | null }) {
+  if (total === null) return null;
+  const month = day.slice(0, 7);
+  const byDay = outByDay(txns, month);
+  const before = [...byDay].reduce((s, [d, list]) => (d < day ? s + share(list) : s), 0);
+  const spent = share(byDay.get(day));
+  const allowance = Math.max(0, Math.round((total - before) / (daysIn(month) - Number(day.slice(8)) + 1)));
+  return { allowance, spent, left: allowance - spent, usedUp: before + spent >= total, overMonth: Math.max(0, before + spent - total) };
+}
+
+// One day in short: my share spent, payments made, the biggest category, and how it compared with the allowance.
+export function dayRecap({ day, txns, total }: { day: string; txns: Txn[]; total: number | null }) {
+  if (day < TRACK_FROM) return null;
+  const list = outByDay(txns, day.slice(0, 7)).get(day) ?? [];
+  if (list.length === 0) return { spent: 0, count: 0, top: null, vsAllowance: null };
+  const byCat = new Map<number | null, number>();
+  for (const t of list) byCat.set(t.category_id, (byCat.get(t.category_id) ?? 0) + t.my_share_paise);
+  const [id, spent] = [...byCat].sort((a, b) => b[1] - a[1])[0];
+  const a = dayAllowance({ day, txns, total });
+  return { spent: share(list), count: list.length, top: { id, spent }, vsAllowance: a ? a.allowance - a.spent : null };
 }
