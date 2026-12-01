@@ -7,10 +7,12 @@ import { equalSplit, type Owed } from "../lib/owed";
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`;
 const field = "h-12 min-w-0 rounded-xl border border-seam bg-rack px-3 text-[16px] placeholder:text-dim";
 type Row = { person: string; amount: string };
+const settledOf = (owed: Owed[]) => owed.filter((o) => o.settled_at).reduce((s, o) => s + o.amount_paise, 0);
 
-// Who owes what on one split transaction. Settled debts are shown but fixed.
-export function AssignSheet({ txn, owed, names, onClose, onSaved }: {
+// Who owes what on one split transaction. Settled debts are shown but fixed. Lent = one person owes all of it.
+export function AssignSheet({ txn, owed, names, lent = false, onClose, onSaved }: {
   txn: Txn;
+  lent?: boolean;
   owed: Owed[];
   names: string[];
   onClose: () => void;
@@ -20,7 +22,8 @@ export function AssignSheet({ txn, owed, names, onClose, onSaved }: {
   const settled = owed.filter((o) => o.settled_at);
   const open = owed.filter((o) => !o.settled_at);
   const [rows, setRows] = useState<Row[]>(
-    open.length ? open.map((o) => ({ person: o.person, amount: asInput(o.amount_paise) })) : [{ person: "", amount: "" }],
+    lent ? [{ person: open[0]?.person ?? "", amount: asInput(txn.amount_paise - settledOf(owed)) }]
+      : open.length ? open.map((o) => ({ person: o.person, amount: asInput(o.amount_paise) })) : [{ person: "", amount: "" }],
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +33,7 @@ export function AssignSheet({ txn, owed, names, onClose, onSaved }: {
     ref.current?.focus(); // start on the sheet, not its first button
   }, []);
 
-  const settledSum = settled.reduce((s, o) => s + o.amount_paise, 0);
+  const settledSum = settledOf(owed);
   const amounts = rows.map((r) => toPaise(r.amount));
   const mine = txn.amount_paise - settledSum - amounts.reduce<number>((s, a) => s + (a ?? 0), 0);
   const invalid = rows.some((r) => !r.person.trim()) ? "Every row needs a name."
@@ -90,14 +93,14 @@ export function AssignSheet({ txn, owed, names, onClose, onSaved }: {
         {rows.map((r, i) => (
           <div key={i} className="flex gap-2">
             <input list="owed-names" value={r.person} onChange={(e) => set(i, { person: e.target.value })} placeholder="Name" aria-label={`Person ${i + 1}`} className={`${field} flex-1`} />
-            <input inputMode="decimal" value={r.amount} onChange={(e) => set(i, { amount: e.target.value.replace(/[^\d.]/g, "") })} placeholder="₹" aria-label={`Amount for person ${i + 1}`} className={`${field} w-28 font-num text-[18px] font-bold`} />
-            <button type="button" aria-label={`Remove person ${i + 1}`} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="min-w-11 text-[22px] text-dim">×</button>
+            <input inputMode="decimal" readOnly={lent} value={r.amount} onChange={(e) => set(i, { amount: e.target.value.replace(/[^\d.]/g, "") })} placeholder="₹" aria-label={`Amount for person ${i + 1}`} className={`${field} w-28 font-num text-[18px] font-bold`} />
+            {!lent && <button type="button" aria-label={`Remove person ${i + 1}`} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="min-w-11 text-[22px] text-dim">×</button>}
           </div>
         ))}
-        <div className="flex gap-2">
+        {!lent && <div className="flex gap-2">
           <button type="button" onClick={() => setRows((rs) => [...rs, { person: "", amount: "" }])} className="min-h-11 flex-1 rounded-xl border border-seam font-semibold">Add person</button>
           <button type="button" disabled={rows.length === 0} onClick={equal} className="min-h-11 flex-1 rounded-xl border border-seam font-semibold disabled:opacity-40">Split equally</button>
-        </div>
+        </div>}
 
         <p className="flex justify-between text-[16px]">
           <span className="text-muted">Your share</span>
@@ -106,7 +109,7 @@ export function AssignSheet({ txn, owed, names, onClose, onSaved }: {
         {(error || invalid) && <p role="alert" className="text-[14px] text-alert">{error ?? invalid}</p>}
 
         <button type="submit" disabled={busy || !!invalid || rows.length === 0} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink disabled:bg-rack disabled:text-dim">
-          Save who owes
+          {lent ? "Save who you lent to" : "Save who owes"}
         </button>
         <button type="button" disabled={busy} onClick={() => save([])} className="min-h-11 self-center px-4 font-semibold text-muted">
           Not split after all

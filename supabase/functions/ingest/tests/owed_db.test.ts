@@ -143,3 +143,15 @@ Deno.test("anon cannot call settle_debt", async () => {
   await assertRejects(() => db.query("select public.settle_debt($1, $2)", [debt, 100]));
   await db.exec("reset role;");
 });
+
+Deno.test("Lent is a spend category after Other; lending the whole amount makes my share 0", async () => {
+  const { db, id, split, share } = await setup(30000);
+  const cats = (await db.query<{ name: string; kind: string; emoji: string }>(
+    "select name, kind, emoji from public.categories where kind = 'spend' order by sort desc limit 2",
+  )).rows;
+  assertEquals(cats.map((c) => c.name), ["Lent", "Other"]);
+  assertEquals(cats[0], { name: "Lent", kind: "spend", emoji: "💸" });
+  await db.exec(`update public.transactions set category_id = (select id from public.categories where name = 'Lent') where id = ${id}`);
+  await split([{ person: "Shikhar", amount_paise: 30000 }]);
+  assertEquals(await share(), 0);
+});

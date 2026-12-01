@@ -124,9 +124,9 @@ web/
 | `money.ts` | Paise ↔ display (`formatINR`, `signedINR`, Indian grouping), keypad input, `toPaise` | ✓ |
 | `inbox.ts` | `TRACK_FROM`, `isTracked`, `tone`, `inboxView` (today / leftovers / sort queue / day totals) | ✓ |
 | `budget.ts` | `budgetView`: spent, pace, projection with subscriptions, run-out day, category warnings | ✓ |
-| `owed.ts` | `equalSplit`, `openByPerson`, `debtLabel` | ✓ |
+| `owed.ts` | `equalSplit`, `openByPerson`, `debtLabel`, `splitTag` (row tag) | ✓ |
 | `push.ts` | VAPID public key, subscribe and save to `push_subscriptions` | — |
-| `tickets.ts` | Category → ticket colour, account label | — |
+| `tickets.ts` | Category → ticket colour, account label, `isLent` | — |
 
 ## Rules the code relies on
 

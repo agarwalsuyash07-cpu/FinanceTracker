@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BackspaceIcon, ChevronLeft } from "../components/Icons";
 import { TicketGrid } from "../components/TicketGrid";
 import { type Account, addCash, type Category } from "../lib/db";
+import { isLent } from "../lib/tickets";
 import { formatINR, keypad, toPaise } from "../lib/money";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "del"];
@@ -34,7 +35,7 @@ export function AddCash({ categories, cash, notify, onClose }: {
     setSaving(categoryId);
     setError(null);
     try {
-      await addCash(paise, categoryId, note.trim() || null, split, cash.id);
+      await addCash(paise, categoryId, note.trim() || null, split || isLent(categories.find((c) => c.id === categoryId)), cash.id);
       notify(`Saved ${formatINR(paise)} to ${categories.find((c) => c.id === categoryId)?.name}`);
       onClose();
     } catch {

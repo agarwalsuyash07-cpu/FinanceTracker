@@ -3,7 +3,7 @@ import { dayLabel, istDayKey, istTime } from "../lib/dates";
 import { type Account, type Category, confirmTxn, type Txn } from "../lib/db";
 import { tone } from "../lib/inbox";
 import { signedINR } from "../lib/money";
-import { accountLabel, ticketColor } from "../lib/tickets";
+import { accountLabel, isLent, ticketColor } from "../lib/tickets";
 import { Amount } from "./Amount";
 import { TicketGrid } from "./TicketGrid";
 import { CardTag } from "./TxnRow";
@@ -57,7 +57,7 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
     setPunch(categoryId);
     await wait(reducedMotion() ? 0 : PUNCH_MS);
     try {
-      await confirmTxn(t, categoryId, { note: note.trim() || t.note, split, always });
+      await confirmTxn(t, categoryId, { note: note.trim() || t.note, split: split || isLent(categories.find((c) => c.id === categoryId)), always });
       setQueue((q) => q.filter((x) => x !== t && !(always && t.payee && x.payee === t.payee)));
       reset();
     } catch {

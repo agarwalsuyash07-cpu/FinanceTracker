@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { fromIstInput, toIstInput } from "../lib/dates";
 import { type Account, type Category, deleteTxn, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
 import { toPaise } from "../lib/money";
-import { accountLabel } from "../lib/tickets";
+import { accountLabel, isLent } from "../lib/tickets";
 
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`;
 const field = "h-12 w-full rounded-xl border border-seam bg-rack px-4 text-[16px] placeholder:text-dim";
@@ -95,7 +95,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         </Label>
         <div className="grid grid-cols-2 gap-2">
           <Label text="Category">
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={field}>
+            <select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (isLent(categories.find((c) => c.id === Number(e.target.value)))) setSplit(true); }} className={field}>
               <option value="">Choose</option>
               {categories.filter((c) => c.kind === (credit ? "income" : "spend")).map((c) => (
                 <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>

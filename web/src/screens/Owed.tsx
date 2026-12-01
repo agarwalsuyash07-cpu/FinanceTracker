@@ -7,6 +7,7 @@ import { dayLabel, istDayKey } from "../lib/dates";
 import { type Account, type Category, loadOwedData, settleOwed, type Txn } from "../lib/db";
 import { formatINR, signedINR } from "../lib/money";
 import { debtLabel, type Owed as OwedRow, openByPerson } from "../lib/owed";
+import { isLent } from "../lib/tickets";
 
 // Who owes me: splits waiting for names, open debts per person, then what's been paid back.
 export function Owed({ categories, accounts, notify }: { categories: Category[]; accounts: Account[]; notify: (m: string) => void }) {
@@ -180,6 +181,7 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
         <AssignSheet
           txn={assigning}
           owed={data.owed.filter((o) => o.transaction_id === assigning.id)}
+          lent={isLent(categories.find((c) => c.id === assigning.category_id))}
           names={names}
           onClose={() => setAssigning(null)}
           onSaved={() => {

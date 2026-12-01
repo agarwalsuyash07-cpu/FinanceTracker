@@ -6,7 +6,7 @@ import { currentMonth, dayLabel, monthLabel, shiftMonth } from "../lib/dates";
 import { type Budget as BudgetData, type Category, loadBudget } from "../lib/db";
 import { TRACK_FROM } from "../lib/inbox";
 import { formatINR, signedINR } from "../lib/money";
-import { ticketColor } from "../lib/tickets";
+import { isLent, ticketColor } from "../lib/tickets";
 
 const lastDay = (ym: string, days: number) => `${ym}-${String(days).padStart(2, "0")}`;
 const longDate = (key: string) => dayLabel(key, new Date(0)); // always "Thu 31 Dec", never "Today"
@@ -36,6 +36,8 @@ export function Budget({ categories }: { categories: Category[] }) {
   const pct = v && data?.total ? Math.min(100, Math.round((v.spent / data.total) * 100)) : 0;
   const hot = v && data?.total ? v.spent >= data.total * 0.8 || v.over > 0 : false;
   const cat = (id: number | null) => categories.find((c) => c.id === id);
+  // Lent shows only when something lent is still unnamed (my share not yet ₹0).
+  const lines = v ? v.categories.filter((c) => !(c.spent === 0 && isLent(cat(c.id)))) : [];
 
   return (
     <section className="flex flex-1 flex-col">
@@ -108,9 +110,9 @@ export function Budget({ categories }: { categories: Category[] }) {
 
           <section aria-label="Categories" className="mt-5">
             <h2 className="border-b border-seam px-4 py-2 text-[13px] font-semibold text-muted">Categories</h2>
-            {v.categories.length === 0 && <p className="px-4 pt-4 text-[16px] text-muted">Nothing spent yet this month.</p>}
+            {lines.length === 0 && <p className="px-4 pt-4 text-[16px] text-muted">Nothing spent yet this month.</p>}
             <ul>
-              {v.categories.map((c) => {
+              {lines.map((c) => {
                 const name = c.id === null ? "Unsorted" : cat(c.id)?.name;
                 const ratio = c.limit ? Math.min(100, Math.round((c.spent / c.limit) * 100)) : null;
                 return (

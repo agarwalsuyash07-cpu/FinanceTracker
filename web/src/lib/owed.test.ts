@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { debtLabel, equalSplit, type Owed, openByPerson } from "./owed";
+import type { Txn } from "./db";
+import { debtLabel, equalSplit, type Owed, openByPerson, splitTag } from "./owed";
 
 let id = 0;
 const owed = (person: string, amount_paise: number, over: Partial<Owed> = {}): Owed => ({
@@ -32,5 +33,21 @@ describe("openByPerson", () => {
   it("labels a debt by its note, or 'Added by hand' when it has no transaction", () => {
     expect(debtLabel(owed("A", 1, { transaction_id: null, note: "Before December" }))).toBe("Before December");
     expect(debtLabel(owed("A", 1, { transaction_id: null, note: " " }))).toBe("Added by hand");
+  });
+});
+
+describe("splitTag", () => {
+  const t = (amount_paise: number, my_share_paise: number, is_split = true) => ({ amount_paise, my_share_paise, is_split }) as Txn;
+  it("is empty for a payment that isn't split", () => {
+    expect(splitTag(t(30000, 30000, false))).toBe(null);
+  });
+  it("says Split until anyone is named (my share is still the whole amount)", () => {
+    expect(splitTag(t(30000, 30000))).toBe("Split");
+  });
+  it("shows my share once others are named", () => {
+    expect(splitTag(t(60000, 20000))).toBe("Split · yours ₹200.00");
+  });
+  it("says Lent when someone owes the whole amount", () => {
+    expect(splitTag(t(30000, 0))).toBe("Lent");
   });
 });

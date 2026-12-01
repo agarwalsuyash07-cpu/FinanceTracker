@@ -1,4 +1,4 @@
-import type { Account } from "./db";
+import type { Account, Category } from "./db";
 
 // One fare-ticket paper colour per seeded category; all light, so ink text stays ≥7:1.
 const TICKET: Record<string, string> = {
@@ -14,6 +14,7 @@ const TICKET: Record<string, string> = {
   Travel: "#e8cfa8",
   Gifts: "#efa8e8",
   Other: "#cfc6ba",
+  Lent: "#b7e3ee",
   Allowance: "#c6e6a3",
   Repayment: "#a9c4ef",
   Refund: "#f3d29c",
@@ -21,6 +22,9 @@ const TICKET: Record<string, string> = {
 };
 
 export const ticketColor = (name?: string | null) => (name && TICKET[name]) || "#cfc6ba";
+
+// Money lent: filing a payment as Lent also marks it split, so the person can be named on Who owes me.
+export const isLent = (c?: Pick<Category, "name"> | null) => c?.name === "Lent";
 
 export const accountLabel = (a?: Account) =>
   !a ? "" : a.type === "cash" ? "Cash" : `${a.type === "credit_card" ? "Card" : "Savings"} ••${a.last4 ?? ""}`;

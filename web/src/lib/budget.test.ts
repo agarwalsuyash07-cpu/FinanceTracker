@@ -53,6 +53,12 @@ describe("budgetView", () => {
   it("gives zero safe-to-spend when already overspent", () => {
     expect(budgetView({ ...base, total: 400000 }).safePerDay).toBe(0);
   });
+  it("never counts money lent: once someone owes the whole amount, my share is 0", () => {
+    const lent = txn("2026-12-08T05:00:00Z", 30000, { category_id: 13, is_split: true, my_share_paise: 0 });
+    const w = budgetView({ ...base, txns: [...txns, lent] });
+    expect(w.spent).toBe(500000);
+    expect(w.categories.find((c) => c.id === 13)?.spent).toBe(0);
+  });
   it("lists category spend against limits, warning at 80%", () => {
     expect(v.categories.map((c) => [c.id, c.spent, c.limit, c.warn])).toEqual([
       [1, 300000, 350000, true],
