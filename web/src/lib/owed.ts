@@ -1,13 +1,17 @@
 export type Owed = {
   id: number;
-  transaction_id: number;
+  transaction_id: number | null; // null = added by hand, not tied to a payment
   person: string;
   amount_paise: number;
+  note: string | null;
   settled_txn_id: number | null;
   settled_at: string | null;
   created_at: string;
 };
 export type PersonDebt = { person: string; total: number; items: Owed[] };
+
+// What a debt added by hand was for.
+export const debtLabel = (o: Pick<Owed, "note">) => o.note?.trim() || "Added by hand";
 
 // Each other person's equal share, rounded down; the leftover paise stay with me.
 export const equalSplit = (amount: number, others: number): number[] =>

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { AssignSheet } from "../components/AssignSheet";
+import { DebtSheet } from "../components/DebtSheet";
 import { TxnRow } from "../components/TxnRow";
 import { dayLabel, istDayKey } from "../lib/dates";
 import { type Account, type Category, loadOwedData, settleOwed, type Txn } from "../lib/db";
 import { formatINR, signedINR } from "../lib/money";
-import { type Owed as OwedRow, openByPerson } from "../lib/owed";
+import { debtLabel, type Owed as OwedRow, openByPerson } from "../lib/owed";
 
 // Who owes me: splits waiting for names, open debts per person, then what's been paid back.
 export function Owed({ categories, accounts, notify }: { categories: Category[]; accounts: Account[]; notify: (m: string) => void }) {
   const [data, setData] = useState<{ owed: OwedRow[]; splits: Txn[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<Txn | null>(null);
+  const [debtSheet, setDebtSheet] = useState<OwedRow | "new" | null>(null);
   const [openPerson, setOpenPerson] = useState<string | null>(null);
   const [showSettled, setShowSettled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,6 +51,7 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
   }
 
   const what = (o: OwedRow) => {
+    if (o.transaction_id === null) return debtLabel(o);
     const t = txnById.get(o.transaction_id);
     return t ? `${t.payee ?? "Cash"}, ${dayLabel(istDayKey(t.occurred_at))}` : "Earlier payment";
   };
@@ -56,7 +59,10 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
   return (
     <section className="flex flex-1 flex-col">
       <div className="px-4 pt-3">
-        <h1 className="text-[28px] font-bold leading-tight">Who owes me</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-[28px] font-bold leading-tight">Who owes me</h1>
+          <button type="button" onClick={() => setDebtSheet("new")} className="min-h-11 rounded-full border border-seam px-4 text-[15px] font-semibold">Add</button>
+        </div>
         <p className="mt-2">
           <span className="block text-[13px] text-dim">Owed to you</span>
           <span className="font-num text-[30px] font-extrabold leading-tight text-in">{signedINR(totalOpen, "in")}</span>
@@ -79,7 +85,7 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
       <section aria-label="Open" className="mt-4">
         <h2 className="border-b border-seam px-4 py-2 text-[13px] font-semibold text-muted">Open</h2>
         {people.length === 0 ? (
-          <p className="px-4 pt-6 text-[16px] text-muted">Nobody owes you right now. Mark a payment as Split while sorting, then add who owes here.</p>
+          <p className="px-4 pt-6 text-[16px] text-muted">Nobody owes you right now. Mark a payment as Split while sorting, or tap Add.</p>
         ) : (
           <ul>
             {people.map((p) => {
@@ -98,7 +104,7 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
                       <ul>
                         {p.items.map((o) => (
                           <li key={o.id} className="flex min-h-12 items-center gap-3 border-t border-seam">
-                            <button type="button" onClick={() => txnById.get(o.transaction_id) && setAssigning(txnById.get(o.transaction_id)!)} className="min-w-0 flex-1 truncate text-left text-[15px] text-muted">
+                            <button type="button" onClick={() => (o.transaction_id === null ? setDebtSheet(o) : txnById.has(o.transaction_id) && setAssigning(txnById.get(o.transaction_id)!))} className="min-w-0 flex-1 truncate text-left text-[15px] text-muted">
                               {what(o)}
                             </button>
                             <span className="font-num text-[16px] font-bold">{formatINR(o.amount_paise)}</span>
@@ -141,6 +147,18 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
             </ul>
           )}
         </section>
+      )}
+
+      {debtSheet && (
+        <DebtSheet
+          debt={debtSheet === "new" ? null : debtSheet}
+          names={names}
+          onClose={() => setDebtSheet(null)}
+          onSaved={() => {
+            setDebtSheet(null);
+            reload();
+          }}
+        />
       )}
 
       {assigning && (

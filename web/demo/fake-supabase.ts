@@ -44,8 +44,10 @@ const tables: Record<string, Record<string, unknown>[]> = {
     [2, 5, "Priya", 2000, today("00:30")],
     [3, 10, "Roommate", 25000, null],
     [4, 10, "Rahul", 30000, null],
+    [5, null, "rahul", 14000, null], // added by hand, no transaction
   ].map(([id, transaction_id, person, amount_paise, settled_at]) => ({
-    id, transaction_id, person, amount_paise, settled_txn_id: null, settled_at, created_at: today("00:16"),
+    id, transaction_id, person, amount_paise, note: transaction_id === null ? "Before December" : null,
+    settled_txn_id: null, settled_at, created_at: today("00:16"),
   })),
 };
 

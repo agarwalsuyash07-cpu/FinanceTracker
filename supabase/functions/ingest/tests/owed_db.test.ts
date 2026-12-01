@@ -71,3 +71,28 @@ Deno.test("the owner can split under RLS; anon cannot call set_split", async () 
   await assertRejects(() => db.query("select public.set_split($1, '[]'::jsonb)", [id]));
   await db.exec("reset role;");
 });
+
+Deno.test("a debt added by hand has no transaction, groups with the person's other debts and changes no my_share", async () => {
+  const { db, split, share } = await setup();
+  await split([{ person: "Shikhar", amount_paise: 30000 }]);
+  const before = (await db.query("select id, my_share_paise from public.transactions order by id")).rows;
+  await asUser(db, OWNER, () =>
+    db.query("insert into public.owed (person, amount_paise, note) values (' shikhar ', 14000, 'Before December')"));
+  assertEquals(await share(), 30000);
+  assertEquals((await db.query("select id, my_share_paise from public.transactions order by id")).rows, before);
+  assertEquals((await db.query(
+    `select lower(trim(person)) as p, sum(amount_paise)::int as total from public.owed where settled_at is null group by 1`,
+  )).rows, [{ p: "shikhar", total: 44000 }]);
+  // Editing and deleting a hand-added debt touches no transaction either.
+  await db.exec("update public.owed set amount_paise = 15000 where transaction_id is null");
+  await db.exec("delete from public.owed where transaction_id is null");
+  assertEquals((await db.query("select id, my_share_paise from public.transactions order by id")).rows, before);
+});
+
+Deno.test("anon cannot read or add debts", async () => {
+  const { db } = await setup();
+  await db.exec("set role anon;");
+  await assertRejects(() => db.query("select * from public.owed"));
+  await assertRejects(() => db.query("insert into public.owed (person, amount_paise) values ('X', 100)"));
+  await db.exec("reset role;");
+});

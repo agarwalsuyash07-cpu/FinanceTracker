@@ -108,7 +108,7 @@ export async function deleteTxn(id: number) {
   must(await supabase.from("transactions").delete().eq("id", id));
 }
 
-const OWED_COLS = "id,transaction_id,person,amount_paise,settled_txn_id,settled_at,created_at";
+const OWED_COLS = "id,transaction_id,person,amount_paise,note,settled_txn_id,settled_at,created_at";
 
 // All debts plus every tracked transaction marked split (some may still need names).
 export async function loadOwedData(): Promise<{ owed: Owed[]; splits: Txn[] }> {
@@ -127,6 +127,19 @@ export async function loadOpenOwed(): Promise<Owed[]> {
 // Replaces the open debts on one transaction; the DB recomputes my share and rejects over-assigning.
 export async function setSplit(txnId: number, people: { person: string; amount_paise: number }[]) {
   must(await supabase.rpc("set_split", { p_txn: txnId, p_people: people }));
+}
+
+// A debt added by hand: no transaction, so no my_share changes and nothing counts toward Spent.
+export async function addDebt(person: string, amountPaise: number, note: string | null) {
+  must(await supabase.from("owed").insert({ person, amount_paise: amountPaise, note }));
+}
+
+export async function updateDebt(id: number, patch: { person: string; amount_paise: number; note: string | null }) {
+  must(await supabase.from("owed").update(patch).eq("id", id));
+}
+
+export async function deleteDebt(id: number) {
+  must(await supabase.from("owed").delete().eq("id", id));
 }
 
 // creditTxnId = the payment that repaid them; null when paid back in cash.

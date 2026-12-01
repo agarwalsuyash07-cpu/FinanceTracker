@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { equalSplit, matchRepayment, type Owed, openByPerson } from "./owed";
+import { debtLabel, equalSplit, matchRepayment, type Owed, openByPerson } from "./owed";
 
 let id = 0;
 const owed = (person: string, amount_paise: number, over: Partial<Owed> = {}): Owed => ({
-  id: ++id, transaction_id: 1, person, amount_paise, settled_txn_id: null, settled_at: null, created_at: "2026-12-02T10:00:00Z", ...over,
+  id: ++id, transaction_id: 1, person, amount_paise, note: null, settled_txn_id: null, settled_at: null, created_at: "2026-12-02T10:00:00Z", ...over,
 });
 
 describe("equalSplit", () => {
@@ -24,6 +24,14 @@ describe("openByPerson", () => {
   });
   it("groups names case-insensitively, keeping the first spelling", () => {
     expect(openByPerson([owed("Rahul", 100), owed("rahul ", 200)]).map((p) => [p.person, p.total])).toEqual([["Rahul", 300]]);
+  });
+  it("groups a debt added by hand (no transaction) with the person's other debts", () => {
+    const manual = owed("shikhar", 14000, { transaction_id: null, note: "Before December" });
+    expect(openByPerson([owed("Shikhar", 30000), manual]).map((p) => [p.person, p.total, p.items.length])).toEqual([["Shikhar", 44000, 2]]);
+  });
+  it("labels a debt by its note, or 'Added by hand' when it has no transaction", () => {
+    expect(debtLabel(owed("A", 1, { transaction_id: null, note: "Before December" }))).toBe("Before December");
+    expect(debtLabel(owed("A", 1, { transaction_id: null, note: " " }))).toBe("Added by hand");
   });
 });
 
