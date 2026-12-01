@@ -108,7 +108,7 @@ export async function deleteTxn(id: number) {
   must(await supabase.from("transactions").delete().eq("id", id));
 }
 
-const OWED_COLS = "id,transaction_id,person,amount_paise,note,settled_txn_id,settled_at,created_at";
+const OWED_COLS = "id,transaction_id,person,amount_paise,note,lent_on,settled_txn_id,settled_at,created_at";
 
 // All debts plus every tracked transaction marked split (some may still need names).
 export async function loadOwedData(): Promise<{ owed: Owed[]; splits: Txn[] }> {
@@ -126,11 +126,13 @@ export async function setSplit(txnId: number, people: { person: string; amount_p
 }
 
 // A debt added by hand: no transaction, so no my_share changes and nothing counts toward Spent.
-export async function addDebt(person: string, amountPaise: number, note: string | null) {
-  must(await supabase.from("owed").insert({ person, amount_paise: amountPaise, note }));
+export type DebtPatch = { person: string; amount_paise: number; note: string | null; lent_on: string };
+
+export async function addDebt(debt: DebtPatch) {
+  must(await supabase.from("owed").insert(debt));
 }
 
-export async function updateDebt(id: number, patch: { person: string; amount_paise: number; note: string | null }) {
+export async function updateDebt(id: number, patch: DebtPatch) {
   must(await supabase.from("owed").update(patch).eq("id", id));
 }
 

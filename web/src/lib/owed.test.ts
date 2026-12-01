@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Txn } from "./db";
-import { debtLabel, equalSplit, type Owed, openByPerson, splitTag } from "./owed";
+import { debtLabel, equalSplit, lentOn, type Owed, openByPerson, splitTag } from "./owed";
 
 let id = 0;
 const owed = (person: string, amount_paise: number, over: Partial<Owed> = {}): Owed => ({
-  id: ++id, transaction_id: 1, person, amount_paise, note: null, settled_txn_id: null, settled_at: null, created_at: "2026-12-02T10:00:00Z", ...over,
+  id: ++id, transaction_id: 1, person, amount_paise, note: null, lent_on: null, settled_txn_id: null, settled_at: null, created_at: "2026-12-02T10:00:00Z", ...over,
 });
 
 describe("equalSplit", () => {
@@ -49,5 +49,18 @@ describe("splitTag", () => {
   });
   it("says Lent when someone owes the whole amount", () => {
     expect(splitTag(t(30000, 0))).toBe("Lent");
+  });
+});
+
+describe("lentOn", () => {
+  const txn = { occurred_at: "2026-12-01T17:24:20Z" } as Txn; // 22:54 IST, 1 Dec
+  it("uses the payment's IST day when the debt has one", () => {
+    expect(lentOn(owed("A", 1, { lent_on: "2026-11-02" }), txn)).toBe("2026-12-01");
+  });
+  it("uses the date given by hand when there's no payment", () => {
+    expect(lentOn(owed("A", 1, { transaction_id: null, lent_on: "2026-11-20" }))).toBe("2026-11-20");
+  });
+  it("falls back to the IST day the debt was added", () => {
+    expect(lentOn(owed("A", 1, { transaction_id: null, created_at: "2026-12-01T20:00:00Z" }))).toBe("2026-12-02");
   });
 });

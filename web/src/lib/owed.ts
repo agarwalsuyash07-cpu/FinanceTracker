@@ -1,3 +1,4 @@
+import { istDayKey } from "./dates";
 import type { Txn } from "./db";
 import { formatINR } from "./money";
 
@@ -7,11 +8,16 @@ export type Owed = {
   person: string;
   amount_paise: number;
   note: string | null;
+  lent_on: string | null; // set by hand when there's no payment
   settled_txn_id: number | null;
   settled_at: string | null;
   created_at: string;
 };
 export type PersonDebt = { person: string; total: number; items: Owed[] };
+
+// The day it was lent: the payment's IST day, else the date given by hand, else the day it was added.
+export const lentOn = (o: Pick<Owed, "lent_on" | "created_at">, txn?: Pick<Txn, "occurred_at">) =>
+  txn ? istDayKey(txn.occurred_at) : o.lent_on ?? istDayKey(o.created_at);
 
 // What a debt added by hand was for.
 export const debtLabel = (o: Pick<Owed, "note">) => o.note?.trim() || "Added by hand";

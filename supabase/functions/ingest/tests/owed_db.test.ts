@@ -155,3 +155,15 @@ Deno.test("Lent is a spend category after Other; lending the whole amount makes 
   await split([{ person: "Shikhar", amount_paise: 30000 }]);
   assertEquals(await share(), 0);
 });
+
+Deno.test("a hand-added debt keeps its lending date, and a part payback copies it to the paid row", async () => {
+  const { db } = await setup();
+  const debt = (await db.query<{ id: number }>(
+    "insert into public.owed (person, amount_paise, note, lent_on) values ('Shikhar', 14000, 'Before December', '2026-11-20') returning id",
+  )).rows[0].id;
+  await db.query("select public.settle_debt($1, $2)", [debt, 4000]);
+  assertEquals((await db.query(`select amount_paise::int as amt, lent_on::text, settled_at is not null as settled from public.owed order by settled`)).rows, [
+    { amt: 10000, lent_on: "2026-11-20", settled: false },
+    { amt: 4000, lent_on: "2026-11-20", settled: true },
+  ]);
+});

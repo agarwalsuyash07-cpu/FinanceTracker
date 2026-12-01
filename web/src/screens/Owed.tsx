@@ -6,7 +6,7 @@ import { TxnRow } from "../components/TxnRow";
 import { dayLabel, istDayKey } from "../lib/dates";
 import { type Account, type Category, loadOwedData, settleOwed, type Txn } from "../lib/db";
 import { formatINR, signedINR } from "../lib/money";
-import { debtLabel, type Owed as OwedRow, openByPerson } from "../lib/owed";
+import { debtLabel, lentOn, type Owed as OwedRow, openByPerson } from "../lib/owed";
 import { isLent } from "../lib/tickets";
 
 // Who owes me: splits waiting for names, open debts per person, then what's been paid back.
@@ -56,8 +56,11 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
   const what = (o: OwedRow) => {
     if (o.transaction_id === null) return debtLabel(o);
     const t = txnById.get(o.transaction_id);
-    return t ? `${t.payee ?? "Cash"}, ${dayLabel(istDayKey(t.occurred_at))}` : "Earlier payment";
+    return t ? t.payee ?? "Cash" : "Earlier payment";
   };
+  const when = (o: OwedRow) => lentOn(o, o.transaction_id === null ? undefined : txnById.get(o.transaction_id));
+  // Each person's open debts, oldest lending first.
+  for (const p of people) p.items.sort((a, b) => when(a).localeCompare(when(b)) || a.id - b.id);
 
   return (
     <section className="flex flex-1 flex-col">
@@ -98,7 +101,7 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
                   <button type="button" aria-expanded={expanded} onClick={() => setOpenPerson(expanded ? null : p.person)} className="flex min-h-16 w-full items-center justify-between px-4 text-left">
                     <span>
                       <span className="block text-[17px] font-semibold">{p.person}</span>
-                      <span className="text-[14px] text-dim">{p.items.length === 1 ? "1 payment" : `${p.items.length} payments`}</span>
+                      <span className="text-[14px] text-dim">{p.items.length === 1 ? "1 payment" : `${p.items.length} payments`} · since {dayLabel(when(p.items[0]))}</span>
                     </span>
                     <span className="font-num text-[20px] font-bold text-in">{signedINR(p.total, "in")}</span>
                   </button>
@@ -107,8 +110,9 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
                       <ul>
                         {p.items.map((o) => (
                           <li key={o.id} className="flex min-h-12 items-center gap-3 border-t border-seam">
-                            <button type="button" onClick={() => (o.transaction_id === null ? setDebtSheet(o) : txnById.has(o.transaction_id) && setAssigning(txnById.get(o.transaction_id)!))} className="min-w-0 flex-1 truncate text-left text-[15px] text-muted">
-                              {what(o)}
+                            <button type="button" onClick={() => (o.transaction_id === null ? setDebtSheet(o) : txnById.has(o.transaction_id) && setAssigning(txnById.get(o.transaction_id)!))} className="min-w-0 flex-1 py-1.5 text-left">
+                              <span className="block truncate text-[15px] text-muted">{what(o)}</span>
+                              <span className="block text-[13px] text-dim">{dayLabel(when(o))}</span>
                             </button>
                             <span className="font-num text-[16px] font-bold">{formatINR(o.amount_paise)}</span>
                             <button type="button" disabled={busy} onClick={() => setPaying(o)} className="min-h-11 rounded-full border border-seam px-3 text-[13px] font-semibold disabled:opacity-40">
@@ -139,11 +143,11 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
           {showSettled && (
             <ul>
               {settled.map((o) => (
-                <li key={o.id} className="flex min-h-12 items-center gap-3 border-t border-seam px-4 text-[15px]">
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-semibold">{o.person}</span> <span className="text-dim">{what(o)}</span>
+                <li key={o.id} className="flex min-h-14 items-center gap-3 border-t border-seam px-4 py-1.5 text-[15px]">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate"><span className="font-semibold">{o.person}</span> <span className="text-dim">{what(o)}</span></span>
+                    <span className="block text-[13px] text-dim">lent {dayLabel(when(o))} · paid {dayLabel(istDayKey(o.settled_at!))}</span>
                   </span>
-                  <span className="text-[13px] text-dim">{dayLabel(istDayKey(o.settled_at!))}</span>
                   <span className="font-num font-bold text-dim">{formatINR(o.amount_paise)}</span>
                 </li>
               ))}
