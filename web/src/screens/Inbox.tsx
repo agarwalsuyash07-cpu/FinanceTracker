@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { SpentAmount } from "../components/Amount";
+import { BalanceSheet } from "../components/BalanceSheet";
 import { BudgetLine } from "../components/BudgetLine";
 import { EditSheet } from "../components/EditSheet";
 import { PlusIcon } from "../components/Icons";
@@ -7,10 +9,10 @@ import { SortSheet } from "../components/SortSheet";
 import { TodayCard, YesterdayRecap } from "../components/TodayCard";
 import { TxnRow } from "../components/TxnRow";
 import { dayAllowance, dayRecap } from "../lib/budget";
-import { currentMonth, dayLabel, istDayKey } from "../lib/dates";
-import { type Account, type Budget, type Category, loadBudget, loadInbox, type Txn } from "../lib/db";
-import { inboxView, TRACK_FROM } from "../lib/inbox";
-import { signedINR } from "../lib/money";
+import { currentMonth, dayLabel, istDayKey, shortDate } from "../lib/dates";
+import { type Account, type Anchor, type Budget, type Category, loadBalances, loadBudget, loadInbox, type Txn } from "../lib/db";
+import { inboxView, incomeIds, liveBalance, TRACK_FROM } from "../lib/inbox";
+import { formatINR, signedINR } from "../lib/money";
 
 // Today's ledger (IST), with unsorted leftovers from earlier tracked days pinned on top.
 export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }: {
@@ -27,6 +29,11 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
   // This month's plan; on the 1st also last month's, for yesterday's recap (only once tracking had begun).
   const [plan, setPlan] = useState<{ month: Budget; prev: Budget | null } | null>(null);
   const [planError, setPlanError] = useState(false);
+  const [balances, setBalances] = useState<{ anchors: Anchor[]; txns: Txn[] } | null>(null);
+  const [settingBalance, setSettingBalance] = useState<"bank" | "cash" | null>(null);
+  const bank = accounts.find((a) => a.type === "savings");
+  const cash = accounts.find((a) => a.type === "cash");
+  const income = useMemo(() => incomeIds(categories), [categories]);
 
   const reload = useCallback(() => {
     loadInbox()
@@ -43,10 +50,13 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
         setPlanError(false);
       })
       .catch(() => setPlanError(true));
-  }, []);
+    loadBalances([bank, cash].flatMap((a) => (a ? [a.id] : []))).then(setBalances).catch(() => setBalances(null));
+  }, [bank, cash]);
   useEffect(reload, [reload]);
 
-  const view = txns ? inboxView(txns) : null;
+  const view = txns ? inboxView(txns, income) : null;
+  const anchorOf = (a?: Account) => balances?.anchors.find((x) => x.account_id === a?.id) ?? null;
+  const balanceOf = (a?: Account) => (balances ? liveBalance(anchorOf(a), balances.txns) : null);
   const count = view?.queue.length;
   useEffect(() => {
     if (count !== undefined) onCount(count);
@@ -84,7 +94,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
           <div className="mt-3 flex gap-8 px-4">
             <p>
               <span className="block text-[13px] text-dim">Spent today</span>
-              <span className="font-num text-[30px] font-extrabold leading-tight text-out">{signedINR(view.spentToday, "out")}</span>
+              <SpentAmount paise={view.spentToday} className="text-[30px] font-extrabold leading-tight" />
             </p>
             {view.receivedToday > 0 && (
               <p>
@@ -93,9 +103,30 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
               </p>
             )}
           </div>
+          {balances && (
+            <div className="mt-1 flex items-start gap-8 px-4">
+              {([["bank", "Bank", bank], ["cash", "Cash", cash]] as const).map(([kind, label, a]) => {
+                const anchor = anchorOf(a);
+                const live = balanceOf(a);
+                return a && (
+                  <button key={kind} type="button" onClick={() => setSettingBalance(kind)} className="flex min-h-11 flex-col items-start justify-start text-left">
+                    <span className="block text-[13px] text-dim">{label}</span>
+                    {live === null ? (
+                      <span className="text-[17px] font-semibold text-paper underline underline-offset-4">Set</span>
+                    ) : (
+                      <>
+                        <span className="block font-num text-[20px] font-bold leading-tight">{formatINR(live)}</span>
+                        <span className="block text-[12px] text-dim">as of {shortDate(istDayKey(anchor!.as_of), view.today)}</span>
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {planError && <p role="alert" className="mx-4 mt-3 text-[15px] text-alert">Couldn't load today's budget. Check your connection.</p>}
           {!plan && !planError && <div aria-busy className="mx-4 mt-4 h-[72px] rounded-xl bg-rack" />}
-          {plan && <TodayCard a={dayAllowance({ day: view.today, txns: plan.month.txns, total: plan.month.total })} onSetBudget={onOpenBudget} />}
+          {plan && <TodayCard a={dayAllowance({ day: view.today, txns: plan.month.txns, total: plan.month.total, income })} onSetBudget={onOpenBudget} />}
           <BudgetLine plan={plan?.month ?? null} categories={categories} />
           <ReminderPrompt />
 
@@ -110,7 +141,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
             <h2 className="border-b border-seam px-4 py-2 text-[13px] font-semibold text-muted">Today</h2>
             {view.todays.length === 0 ? (
               <>
-                {yPlan && <YesterdayRecap r={dayRecap({ day: yesterday, txns: yPlan.txns, total: yPlan.total })} categories={categories} />}
+                {yPlan && <YesterdayRecap r={dayRecap({ day: yesterday, txns: yPlan.txns, total: yPlan.total, income })} categories={categories} />}
                 <p className="px-4 pt-4 text-[14px] text-dim">No payments yet today. They land here about ten minutes after HDFC emails you.</p>
               </>
             ) : (
@@ -135,6 +166,18 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
           accounts={accounts}
           onClose={() => {
             setSorting(null);
+            reload();
+          }}
+        />
+      )}
+      {settingBalance && (
+        <BalanceSheet
+          kind={settingBalance}
+          accountId={(settingBalance === "bank" ? bank : cash)!.id}
+          current={balanceOf(settingBalance === "bank" ? bank : cash)}
+          onClose={() => setSettingBalance(null)}
+          onSaved={() => {
+            setSettingBalance(null);
             reload();
           }}
         />

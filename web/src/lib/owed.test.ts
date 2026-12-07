@@ -37,18 +37,9 @@ describe("openByPerson", () => {
 });
 
 describe("splitTag", () => {
-  const t = (amount_paise: number, my_share_paise: number, is_split = true) => ({ amount_paise, my_share_paise, is_split }) as Txn;
-  it("is empty for a payment that isn't split", () => {
-    expect(splitTag(t(30000, 30000, false))).toBe(null);
-  });
-  it("says Split until anyone is named (my share is still the whole amount)", () => {
-    expect(splitTag(t(30000, 30000))).toBe("Split");
-  });
-  it("shows my share once others are named", () => {
-    expect(splitTag(t(60000, 20000))).toBe("Split · yours ₹200.00");
-  });
-  it("says Lent when someone owes the whole amount", () => {
-    expect(splitTag(t(30000, 0))).toBe("Lent");
+  it("says Split for a split payment, with no 'yours ₹x' (it counts in full until paid back)", () => {
+    expect(splitTag({ is_split: false })).toBe(null);
+    expect(splitTag({ is_split: true })).toBe("Split");
   });
 });
 

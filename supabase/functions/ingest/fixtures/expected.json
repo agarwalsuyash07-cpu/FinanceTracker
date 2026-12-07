@@ -47,5 +47,12 @@
     "txn_date": "2026-11-24",
     "mandate_id": "YiRGR5JMc7",
     "links_to": "t3_cc_spend.txt"
+  },
+  "balance.txt": {
+    "template": "BALANCE",
+    "account_type": "savings",
+    "last4": "9966",
+    "amount_paise": 1877037,
+    "txn_date": "2026-12-04"
   }
 }

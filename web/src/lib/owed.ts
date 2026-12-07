@@ -1,6 +1,5 @@
 import { istDayKey } from "./dates";
 import type { Txn } from "./db";
-import { formatINR } from "./money";
 
 export type Owed = {
   id: number;
@@ -39,9 +38,5 @@ export function openByPerson(list: Owed[]): PersonDebt[] {
   return [...m.values()].sort((a, b) => b.total - a.total);
 }
 
-// List tag for a split payment: plain "Split" until someone is named, then my share, or "Lent" when it's ₹0.
-export function splitTag(t: Pick<Txn, "is_split" | "amount_paise" | "my_share_paise">): string | null {
-  if (!t.is_split) return null;
-  if (t.my_share_paise === 0) return "Lent";
-  return t.my_share_paise === t.amount_paise ? "Split" : `Split · yours ${formatINR(t.my_share_paise)}`;
-}
+// List tag for a split payment. No "yours ₹x": a split counts in full toward Spent until the payback lands.
+export const splitTag = (t: Pick<Txn, "is_split">) => (t.is_split ? "Split" : null);

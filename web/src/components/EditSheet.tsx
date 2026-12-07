@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fromIstInput, toIstInput } from "../lib/dates";
-import { type Account, type Category, deleteTxn, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
+import { type Account, type Category, deleteTxn, markTransfer, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { accountLabel, isLent } from "../lib/tickets";
 
@@ -23,6 +23,8 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
   const [when, setWhen] = useState(toIstInput(txn.occurred_at));
   const [note, setNote] = useState(txn.note ?? "");
   const [split, setSplit] = useState(txn.is_split);
+  const [transfer, setTransfer] = useState(txn.is_transfer);
+  const [intoCash, setIntoCash] = useState(false);
   const [armedDelete, setArmedDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +36,10 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
 
   const credit = txn.direction === "credit";
   const amountP = toPaise(amount);
-  const invalid = !amountP ? "Enter an amount above ₹0." : !categoryId ? "Pick a category." : !when ? "Pick a date and time." : null;
+  const invalid = !amountP ? "Enter an amount above ₹0." : !categoryId && !transfer ? "Pick a category." : !when ? "Pick a date and time." : null;
+  const cash = accounts.find((a) => a.type === "cash");
+  // Only when first marking a savings withdrawal: un-marking later doesn't remove the cash side (delete it by hand).
+  const canIntoCash = !credit && !txn.is_transfer && accounts.find((a) => a.id === Number(accountId))?.type === "savings" && !!cash;
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -48,20 +53,23 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
     }
   }
 
-  // my_share is kept by the database (amount − what others owe). Un-splitting clears open debts.
+  // Un-splitting (or making it a transfer) clears open debts.
   const save = () =>
     run(async () => {
-      await updateTxn(txn.id, {
+      const patch = {
         amount_paise: amountP!,
         payee: payee.trim() || null,
-        category_id: Number(categoryId),
-        status: "confirmed",
+        category_id: transfer ? null : Number(categoryId),
+        status: "confirmed" as const,
         account_id: Number(accountId),
         occurred_at: fromIstInput(when),
         note: note.trim() || null,
-        is_split: split,
-      });
-      if (txn.is_split && !split) await saveSplit(txn.id, []);
+        is_split: split && !transfer,
+        is_transfer: transfer,
+      };
+      await updateTxn(txn.id, patch);
+      if (txn.is_split && !patch.is_split) await saveSplit(txn.id, []);
+      if (transfer && intoCash && canIntoCash) await markTransfer({ ...txn, ...patch }, cash!.id);
     });
 
   return (
@@ -93,9 +101,19 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         <Label text={credit ? "Received from" : "Paid to"}>
           <input value={payee} onChange={(e) => setPayee(e.target.value)} placeholder="Payee" className={field} />
         </Label>
+        <label className="flex min-h-11 items-center gap-3 text-[15px]">
+          <input type="checkbox" checked={transfer} onChange={(e) => setTransfer(e.target.checked)} className="size-5 accent-[var(--color-paper)]" />
+          Transfer between my accounts (card bill, ATM)
+        </label>
+        {transfer && canIntoCash && (
+          <label className="flex min-h-11 items-center gap-3 text-[15px]">
+            <input type="checkbox" checked={intoCash} onChange={(e) => setIntoCash(e.target.checked)} className="size-5 accent-[var(--color-paper)]" />
+            Into cash in hand
+          </label>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Label text="Category">
-            <select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); if (isLent(categories.find((c) => c.id === Number(e.target.value)))) setSplit(true); }} className={field}>
+            <select value={transfer ? "" : categoryId} disabled={transfer} onChange={(e) => { setCategoryId(e.target.value); if (isLent(categories.find((c) => c.id === Number(e.target.value)))) setSplit(true); }} className={field}>
               <option value="">Choose</option>
               {categories.filter((c) => c.kind === (credit ? "income" : "spend")).map((c) => (
                 <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>
@@ -114,7 +132,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         <Label text="Note">
           <input value={note} maxLength={140} onChange={(e) => setNote(e.target.value)} placeholder="Optional" className={field} />
         </Label>
-        {!credit && (
+        {!credit && !transfer && (
           <label className="flex min-h-11 items-center gap-3 text-[15px]">
             <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} className="size-5 accent-[var(--color-paper)]" />
             Split with others

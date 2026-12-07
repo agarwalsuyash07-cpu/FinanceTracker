@@ -1,6 +1,7 @@
 import type { dayAllowance, dayRecap } from "../lib/budget";
 import type { Category } from "../lib/db";
-import { formatINR, signedINR } from "../lib/money";
+import { formatINR } from "../lib/money";
+import { SpentAmount } from "./Amount";
 import { ticketColor } from "../lib/tickets";
 
 // Today's slice of the month budget, printed on a paper stub like the Budget projection.
@@ -46,7 +47,7 @@ export function YesterdayRecap({ r, categories }: { r: ReturnType<typeof dayReca
     <div aria-label="Yesterday" className="px-4 pt-4">
       <p className="text-[13px] font-semibold text-dim">Yesterday</p>
       <p className="mt-1 flex items-baseline justify-between">
-        <span className="font-num text-[26px] font-extrabold leading-tight text-out">{signedINR(r.spent, "out")}</span>
+        <SpentAmount paise={r.spent} className="text-[26px] font-extrabold leading-tight" />
         <span className="text-[15px] text-muted">{r.count === 1 ? "1 payment" : `${r.count} payments`}</span>
       </p>
       {r.top && (

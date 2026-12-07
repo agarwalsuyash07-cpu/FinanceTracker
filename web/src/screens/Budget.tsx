@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import { SpentAmount } from "../components/Amount";
 import { BudgetSheet } from "../components/BudgetSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { SubscriptionSheet } from "../components/SubscriptionSheet";
 import { budgetView, nextDue, type Sub, subsPerMonth } from "../lib/budget";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth, shortDate } from "../lib/dates";
 import { type Account, type Budget as BudgetData, type Category, loadBudget } from "../lib/db";
-import { TRACK_FROM } from "../lib/inbox";
+import { incomeIds, TRACK_FROM } from "../lib/inbox";
 import { formatINR, signedINR } from "../lib/money";
-import { accountLabel, isLent, ticketColor } from "../lib/tickets";
+import { accountLabel, ticketColor } from "../lib/tickets";
 
 const lastDay = (ym: string, days: number) => `${ym}-${String(days).padStart(2, "0")}`;
 const longDate = (key: string) => dayLabel(key, new Date(0)); // always "Thu 31 Dec", never "Today"
@@ -32,15 +33,14 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
   useEffect(reload, [reload]);
 
   const [now] = useState(() => new Date());
-  const v = data?.total ? budgetView({ month, now, txns: data.txns, total: data.total, limits: data.limits, subs: data.subs }) : null;
+  const v = data?.total ? budgetView({ month, now, txns: data.txns, total: data.total, limits: data.limits, subs: data.subs, income: incomeIds(categories) }) : null;
   const today = istDayKey(now.toISOString());
   // Active first; paused ones sink to the bottom, dimmed.
   const subs = data ? [...data.subs].sort((a, b) => Number(b.active) - Number(a.active)) : [];
   const pct = v && data?.total ? Math.min(100, Math.round((v.spent / data.total) * 100)) : 0;
   const hot = v && data?.total ? v.spent >= data.total * 0.8 || v.over > 0 : false;
   const cat = (id: number | null) => categories.find((c) => c.id === id);
-  // Lent shows only when something lent is still unnamed (my share not yet ₹0).
-  const lines = v ? v.categories.filter((c) => !(c.spent === 0 && isLent(cat(c.id)))) : [];
+  const lines = v?.categories ?? [];
 
   return (
     <section className="flex flex-1 flex-col">
@@ -75,7 +75,7 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
         <>
           <div className="mt-2 px-4">
             <p className="flex items-baseline justify-between">
-              <span className="font-num text-[34px] font-extrabold leading-tight text-out">{signedINR(v.spent, "out")}</span>
+              <SpentAmount paise={v.spent} className="text-[34px] font-extrabold leading-tight" />
               <span className="text-[15px] text-muted">of {formatINR(data.total)}</span>
             </p>
             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-rack" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">
@@ -112,7 +112,7 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
 
           <section aria-label="Categories" className="mt-5">
             <h2 className="border-b border-seam px-4 py-2 text-[13px] font-semibold text-muted">Categories</h2>
-            {lines.length === 0 && <p className="px-4 pt-4 text-[16px] text-muted">Nothing spent yet this month.</p>}
+            {lines.length === 0 && v.receivedBack === 0 && <p className="px-4 pt-4 text-[16px] text-muted">Nothing spent yet this month.</p>}
             <ul>
               {lines.map((c) => {
                 const name = c.id === null ? "Unsorted" : cat(c.id)?.name;
@@ -133,7 +133,20 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
                   </li>
                 );
               })}
+              {v.receivedBack !== 0 && (
+                <li className="flex items-center gap-3 px-4 py-3">
+                  <span aria-hidden className="w-3.5 shrink-0" />
+                  <span className="flex-1 text-[16px] font-semibold">Received back</span>
+                  <span className="font-num text-[17px] font-bold text-in">{signedINR(v.receivedBack, "out")}</span>
+                  {lines.some((c) => c.limit !== null) && <span className="w-20" />}
+                </li>
+              )}
             </ul>
+            {v.income > 0 && (
+              <p className="px-4 pt-1 text-[15px] text-muted">
+                Income this month: <span className="font-num text-[16px] font-bold text-in">{formatINR(v.income)}</span>
+              </p>
+            )}
           </section>
         </>
       )}

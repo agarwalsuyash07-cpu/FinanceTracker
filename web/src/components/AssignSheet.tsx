@@ -35,10 +35,10 @@ export function AssignSheet({ txn, owed, names, lent = false, onClose, onSaved }
 
   const settledSum = settledOf(owed);
   const amounts = rows.map((r) => toPaise(r.amount));
-  const mine = txn.amount_paise - settledSum - amounts.reduce<number>((s, a) => s + (a ?? 0), 0);
+  const left = txn.amount_paise - settledSum - amounts.reduce<number>((s, a) => s + (a ?? 0), 0);
   const invalid = rows.some((r) => !r.person.trim()) ? "Every row needs a name."
     : amounts.some((a) => a === null) ? "Every row needs an amount above ₹0."
-    : mine < 0 ? `That's ${formatINR(-mine)} more than the payment.` : null;
+    : left < 0 ? `That's ${formatINR(-left)} more than the payment.` : null;
 
   const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const equal = () => {
@@ -102,10 +102,6 @@ export function AssignSheet({ txn, owed, names, lent = false, onClose, onSaved }
           <button type="button" disabled={rows.length === 0} onClick={equal} className="min-h-11 flex-1 rounded-xl border border-seam font-semibold disabled:opacity-40">Split equally</button>
         </div>}
 
-        <p className="flex justify-between text-[16px]">
-          <span className="text-muted">Your share</span>
-          <span className="font-num text-[20px] font-bold">{formatINR(Math.max(mine, 0))}</span>
-        </p>
         {(error || invalid) && <p role="alert" className="text-[14px] text-alert">{error ?? invalid}</p>}
 
         <button type="submit" disabled={busy || !!invalid || rows.length === 0} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink disabled:bg-rack disabled:text-dim">

@@ -12,11 +12,12 @@ const PRELUDE = `
     as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 `;
 
-export async function freshDb() {
+// `before` stops at the first migration whose file name sorts at or after it (to test a migration's guards).
+export async function freshDb(before = "~") {
   const db = new PGlite();
   await db.exec(PRELUDE);
   const dir = new URL("../../../migrations/", import.meta.url);
-  const files = [...Deno.readDirSync(dir)].map((e) => e.name).filter((n) => n.endsWith(".sql")).sort();
+  const files = [...Deno.readDirSync(dir)].map((e) => e.name).filter((n) => n.endsWith(".sql") && n < before).sort();
   for (const f of files) await db.exec(Deno.readTextFileSync(new URL(f, dir)));
   return db;
 }

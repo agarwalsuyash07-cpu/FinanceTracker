@@ -4,14 +4,13 @@ import { TRACK_FROM } from "./inbox";
 import type { Owed } from "./owed";
 import { supabase } from "./supabase";
 
-export type Category = { id: number; name: string; emoji: string | null; sort: number; kind: "spend" | "income" };
+export type Category = { id: number; name: string; emoji: string | null; sort: number; kind: "spend" | "income"; offsets_spent: boolean };
 export type Account = { id: number; name: string; type: "savings" | "credit_card" | "cash"; last4: string | null };
 export type Txn = {
   id: number;
   account_id: number;
   direction: "debit" | "credit";
   amount_paise: number;
-  my_share_paise: number;
   occurred_at: string;
   payee: string | null;
   vpa_masked: string | null;
@@ -26,7 +25,7 @@ export type Txn = {
 export type TxnPatch = Partial<Omit<Txn, "id" | "source" | "subscription_id">>;
 
 const COLS =
-  "id,account_id,direction,amount_paise,my_share_paise,occurred_at,payee,vpa_masked,category_id,note,status,source,is_transfer,is_split,subscription_id";
+  "id,account_id,direction,amount_paise,occurred_at,payee,vpa_masked,category_id,note,status,source,is_transfer,is_split,subscription_id";
 
 function must<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
@@ -37,7 +36,7 @@ const istStart = (day: string) => new Date(`${day}T00:00:00+05:30`).toISOString(
 
 export async function loadRefs() {
   const [c, a] = await Promise.all([
-    supabase.from("categories").select("id,name,emoji,sort,kind").order("sort"),
+    supabase.from("categories").select("id,name,emoji,sort,kind,offsets_spent").order("sort"),
     supabase.from("accounts").select("id,name,type,last4").order("id"),
   ]);
   return { categories: must(c) as Category[], accounts: must(a) as Account[] };
@@ -85,6 +84,18 @@ export async function addCash(amountPaise: number, categoryId: number, note: str
   );
 }
 
+// Marks a payment as money moving between my own accounts; a savings withdrawal into cash also adds the cash side.
+export async function markTransfer(t: Txn, cashAccountId: number | null) {
+  must(await supabase.from("transactions").update({ is_transfer: true, status: "confirmed", category_id: null, is_split: false }).eq("id", t.id));
+  if (cashAccountId === null) return;
+  must(
+    await supabase.from("transactions").insert({
+      account_id: cashAccountId, direction: "credit", amount_paise: t.amount_paise, occurred_at: t.occurred_at,
+      note: "From savings", is_transfer: true, status: "confirmed", source: "manual",
+    }),
+  );
+}
+
 // Search spans all months; otherwise the list is one IST month.
 export async function loadTxns(f: { month: string; categoryId: number | null; accountId: number | null; q: string }): Promise<Txn[]> {
   let qb = supabase.from("transactions").select(COLS).order("occurred_at", { ascending: false });
@@ -120,12 +131,12 @@ export async function loadOwedData(): Promise<{ owed: Owed[]; splits: Txn[] }> {
   return { owed: must(o), splits: must(t) };
 }
 
-// Replaces the open debts on one transaction; the DB recomputes my share and rejects over-assigning.
+// Replaces the open debts on one transaction; the DB rejects over-assigning. Debts never change Spent.
 export async function setSplit(txnId: number, people: { person: string; amount_paise: number }[]) {
   must(await supabase.rpc("set_split", { p_txn: txnId, p_people: people }));
 }
 
-// A debt added by hand: no transaction, so no my_share changes and nothing counts toward Spent.
+// A debt added by hand, not tied to a payment. Who owes me is a tracker only.
 export type DebtPatch = { person: string; amount_paise: number; note: string | null; lent_on: string };
 
 export async function addDebt(debt: DebtPatch) {
@@ -145,7 +156,7 @@ export async function settleOwed(ids: number[]) {
   must(await supabase.from("owed").update({ settled_at: new Date().toISOString() }).in("id", ids));
 }
 
-// Part or all of one debt; a part splits the row in the DB so my share doesn't change.
+// Part or all of one debt; a part splits the row in the DB.
 export async function settleDebt(id: number, amountPaise: number) {
   must(await supabase.rpc("settle_debt", { p_id: id, p_amount: amountPaise }));
 }
@@ -155,7 +166,7 @@ export type Budget = { total: number | null; limits: Map<number, number>; txns: 
 const tracked = (from: string) => (from < istStart(TRACK_FROM) ? istStart(TRACK_FROM) : from);
 const monthTxns = async (ym: string) => {
   const [from, to] = monthRange(ym);
-  return must<Txn[]>(await supabase.from("transactions").select(COLS).eq("direction", "debit").gte("occurred_at", tracked(from)).lt("occurred_at", to));
+  return must<Txn[]>(await supabase.from("transactions").select(COLS).gte("occurred_at", tracked(from)).lt("occurred_at", to));
 };
 
 // The plan in force for a month = the latest month_budgets row on or before it, with that same month's category limits.
@@ -198,4 +209,23 @@ export async function saveBudget(ym: string, total: number, limits: Map<number, 
   if (limits.size) {
     must(await supabase.from("budgets").insert([...limits].map(([category_id, limit_paise]) => ({ category_id, month, limit_paise }))));
   }
+}
+
+export type Anchor = { account_id: number; as_of: string; balance_paise: number };
+
+// Latest anchor per account, plus those accounts' transactions since the oldest of them.
+export async function loadBalances(accountIds: number[]): Promise<{ anchors: Anchor[]; txns: Txn[] }> {
+  const all = must<Anchor[]>(
+    await supabase.from("account_balances").select("account_id,as_of,balance_paise").in("account_id", accountIds).order("as_of", { ascending: false }),
+  );
+  const anchors = accountIds.flatMap((id) => all.find((a) => a.account_id === id) ?? []);
+  if (!anchors.length) return { anchors, txns: [] };
+  const from = new Date(Math.min(...anchors.map((a) => Date.parse(a.as_of)))).toISOString();
+  const txns = must<Txn[]>(await supabase.from("transactions").select(COLS).in("account_id", anchors.map((a) => a.account_id)).gt("occurred_at", from));
+  return { anchors, txns };
+}
+
+// "Set bank balance" / "Set cash in hand": a manual anchor, true as of now.
+export async function setBalance(accountId: number, paise: number) {
+  must(await supabase.from("account_balances").insert({ account_id: accountId, as_of: new Date().toISOString(), balance_paise: paise, source: "manual" }));
 }

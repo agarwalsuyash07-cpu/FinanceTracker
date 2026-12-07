@@ -1,5 +1,5 @@
 import { istDayKey } from "./dates";
-import type { Txn } from "./db";
+import type { Anchor, Category, Txn } from "./db";
 
 // Rules (sorting, splitting, editing) start here; earlier months are view-only.
 export const TRACK_FROM = "2026-12-01";
@@ -11,7 +11,7 @@ export const tone = (t: Pick<Txn, "direction" | "is_transfer">): Tone =>
 
 const byTime = (a: Txn, b: Txn) => a.occurred_at.localeCompare(b.occurred_at);
 
-export function inboxView(txns: Txn[], now = new Date()) {
+export function inboxView(txns: Txn[], income: Set<number>, now = new Date()) {
   const today = istDayKey(now.toISOString());
   const tracked = txns.filter(isTracked);
   const todays = tracked.filter((t) => istDayKey(t.occurred_at) === today).sort((a, b) => byTime(b, a));
@@ -25,11 +25,22 @@ export function inboxView(txns: Txn[], now = new Date()) {
     todays,
     leftovers: [...groups.entries()],
     queue: [...old, ...todays.filter((t) => t.status === "pending").sort(byTime)],
-    spentToday: todays.reduce((s, t) => (tone(t) === "out" ? s + t.my_share_paise : s), 0),
+    spentToday: spentOf(todays, income),
     receivedToday: todays.reduce((s, t) => (tone(t) === "in" ? s + t.amount_paise : s), 0),
   };
 }
 
-// Net for a list: money in minus my share of money out. Transfers are just money moving between my accounts.
-export const net = (txns: Txn[]) =>
-  txns.reduce((s, t) => (tone(t) === "in" ? s + t.amount_paise : tone(t) === "out" ? s - t.my_share_paise : s), 0);
+// The money rule: debits count in full, credits offset them unless their category is Income; transfers never count.
+export const spentDelta = (t: Pick<Txn, "direction" | "is_transfer" | "amount_paise" | "category_id">, income: Set<number>) =>
+  t.is_transfer ? 0 : t.direction === "debit" ? t.amount_paise : t.category_id !== null && income.has(t.category_id) ? 0 : -t.amount_paise;
+export const spentOf = (txns: Txn[], income: Set<number>) => txns.reduce((s, t) => s + spentDelta(t, income), 0);
+export const incomeIds = (categories: Pick<Category, "id" | "offsets_spent">[]) =>
+  new Set(categories.filter((c) => !c.offsets_spent).map((c) => c.id));
+
+// Live balance: the latest anchor plus every later transaction on that account (Income and transfers included).
+export function liveBalance(anchor: Anchor | null, txns: Pick<Txn, "account_id" | "direction" | "amount_paise" | "occurred_at">[]) {
+  if (!anchor) return null;
+  const from = Date.parse(anchor.as_of);
+  return txns.reduce((s, t) =>
+    t.account_id !== anchor.account_id || Date.parse(t.occurred_at) <= from ? s : s + (t.direction === "credit" ? t.amount_paise : -t.amount_paise), anchor.balance_paise);
+}

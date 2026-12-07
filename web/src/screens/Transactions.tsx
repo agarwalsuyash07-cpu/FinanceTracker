@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { SpentAmount } from "../components/Amount";
 import { EditSheet } from "../components/EditSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { TxnRow } from "../components/TxnRow";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth } from "../lib/dates";
 import { type Account, type Category, loadTxns, type Txn } from "../lib/db";
-import { isTracked, net } from "../lib/inbox";
-import { signedINR } from "../lib/money";
+import { incomeIds, isTracked, spentOf } from "../lib/inbox";
 import { accountLabel } from "../lib/tickets";
 
 const select = "h-11 min-w-0 flex-1 rounded-xl border border-seam bg-rack px-3 text-[15px]";
@@ -49,6 +49,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
     return [...m.entries()];
   }, [txns]);
 
+  const income = useMemo(() => incomeIds(categories), [categories]);
   const filtered = categoryId !== null || accountId !== null || q !== "";
   const isThisMonth = month === currentMonth();
 
@@ -69,8 +70,8 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
             </div>
             {txns && (
               <p className="text-right">
-                <span className="block text-[13px] text-dim">Net</span>
-                <NetAmount paise={net(txns)} className="text-[22px] font-bold" />
+                <span className="block text-[13px] text-dim">Spent</span>
+                <SpentAmount paise={spentOf(txns, income)} className="text-[22px] font-bold" />
               </p>
             )}
           </div>
@@ -114,7 +115,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
           <section key={day} aria-label={dayLabel(day)}>
             <h2 className="sticky top-0 z-10 flex justify-between border-b border-seam bg-satchel px-4 py-2 text-[13px] font-semibold text-muted">
               <span>{dayLabel(day)}</span>
-              <NetAmount paise={net(list)} className="text-[14px]" />
+              <SpentAmount paise={spentOf(list, income)} className="text-[14px]" />
             </h2>
             <ul>
               {list.map((t) => (
@@ -150,12 +151,6 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
       )}
     </section>
   );
-}
-
-// Money in minus my share out: "+" in green, "−" in red, plain when it's zero.
-function NetAmount({ paise, className }: { paise: number; className: string }) {
-  const t = paise > 0 ? "in" : paise < 0 ? "out" : "transfer";
-  return <span className={`font-num ${className} ${t === "in" ? "text-in" : t === "out" ? "text-out" : "text-dim"}`}>{signedINR(Math.abs(paise), t)}</span>;
 }
 
 function ListSkeleton() {

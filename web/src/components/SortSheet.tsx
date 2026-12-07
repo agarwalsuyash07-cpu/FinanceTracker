@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { dayLabel, istDayKey, istTime } from "../lib/dates";
-import { type Account, type Category, confirmTxn, type Txn } from "../lib/db";
+import { type Account, type Category, confirmTxn, markTransfer, type Txn } from "../lib/db";
 import { tone } from "../lib/inbox";
 import { signedINR } from "../lib/money";
 import { accountLabel, isLent, ticketColor } from "../lib/tickets";
@@ -25,6 +25,7 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
   const [noteOpen, setNoteOpen] = useState(false);
   const [split, setSplit] = useState(false);
   const [always, setAlways] = useState(false);
+  const [transfer, setTransfer] = useState(false);
   const [punch, setPunch] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,12 +44,25 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
   const grid = categories.filter((c) => c.kind === kind);
   const account = accounts.find((a) => a.id === t.account_id);
   const toneNow = tone(t);
+  const cash = accounts.find((a) => a.type === "cash");
 
   function reset() {
     setNote("");
     setNoteOpen(false);
     setSplit(false);
     setAlways(false);
+    setTransfer(false);
+  }
+
+  async function saveTransfer(cashId: number | null) {
+    setError(null);
+    try {
+      await markTransfer(t, cashId);
+      setQueue((q) => q.filter((x) => x !== t));
+      reset();
+    } catch {
+      setError("Couldn't save that. Check your connection and try again.");
+    }
   }
 
   async function pick(categoryId: number) {
@@ -111,6 +125,7 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
         <div className="mx-4 mt-3 flex flex-wrap items-center gap-2">
           <Toggle on={noteOpen || note !== ""} onClick={() => setNoteOpen(!noteOpen)}>Note</Toggle>
           {toneNow === "out" && <Toggle on={split} onClick={() => setSplit(!split)}>Split</Toggle>}
+          <Toggle on={transfer} onClick={() => setTransfer(!transfer)}>Transfer</Toggle>
           <label className="ml-auto flex min-h-11 items-center gap-2 text-[14px] text-muted has-[:disabled]:opacity-50">
             <input
               type="checkbox"
@@ -157,7 +172,19 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
         </ul>
 
         <div className="px-4 pb-4 pt-3">
-          <TicketGrid categories={grid} onPick={pick} activeId={punch} disabled={punch !== null} />
+          {transfer ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-[14px] text-muted">Money moving between my own accounts never counts as spent.</p>
+              {cash && account?.type === "savings" && t.direction === "debit" && (
+                <button type="button" onClick={() => saveTransfer(cash.id)} className="h-14 rounded-xl border border-seam text-[17px] font-bold">Cash withdrawal</button>
+              )}
+              <button type="button" onClick={() => saveTransfer(null)} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink">
+                {account?.type === "savings" && t.direction === "debit" ? "Card bill or other account" : "Save as transfer"}
+              </button>
+            </div>
+          ) : (
+            <TicketGrid categories={grid} onPick={pick} activeId={punch} disabled={punch !== null} />
+          )}
         </div>
       </div>
     </dialog>

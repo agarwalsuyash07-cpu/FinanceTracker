@@ -21,7 +21,16 @@ export type Mandate = {
   mandate_id: string;
 };
 
-export type Parsed = Txn | Mandate;
+// Balance notice; ingest anchors it at the email's arrival time, txn_date is the bank's "as on" day.
+export type Balance = {
+  template: "BALANCE";
+  account_type: "savings";
+  last4: string;
+  amount_paise: number;
+  txn_date: string;
+};
+
+export type Parsed = Txn | Mandate | Balance;
 
 // Rupee string ("2,399.00") to integer paise, no floats.
 export function toPaise(s: string): number {

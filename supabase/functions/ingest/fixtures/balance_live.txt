@@ -1,0 +1,22 @@
+gmail_id: 1a243f9c0cdf9d2f
+received_at: 2026-12-05T02:12:50Z
+from: alerts@hdfcbank.bank.in
+subject: View: Account update for your HDFC Bank A/c
+---
+ HDFC BANK 
+ 
+Dear Customer, 
+Greetings from HDFC Bank!
+
+Available balance in your account ending XX9966 is Rs. INR 18,770.37 as on 
+04-DEC-26.
+
+The balance in the account does not include the uncleared cheque amount, if 
+any.
+
+For real-time balance updates, you can call us at 1800 270 3333.
+
+Thank you for banking with us.
+
+Warm Regards, 
+HDFC Bank

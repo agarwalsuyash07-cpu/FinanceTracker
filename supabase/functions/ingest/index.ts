@@ -32,11 +32,11 @@ async function remind() {
   if (row) {
     const [limits, txns, subs, cats] = await Promise.all([
       db.from("budgets").select("category_id,limit_paise").eq("month", row.month),
-      db.from("transactions").select("direction,is_transfer,my_share_paise,category_id,occurred_at")
+      db.from("transactions").select("direction,is_transfer,amount_paise,category_id,occurred_at")
         .gte("occurred_at", new Date(Date.UTC(y, m - 1, 1) - IST_MS).toISOString())
         .lt("occurred_at", new Date(Date.UTC(y, m, 1) - IST_MS).toISOString()),
       db.from("subscriptions").select("amount_paise,next_due,cycle").eq("active", true).not("next_due", "is", null),
-      db.from("categories").select("id,name"),
+      db.from("categories").select("id,name,offsets_spent"),
     ]);
     plan = {
       total: row.total_paise,
@@ -44,6 +44,7 @@ async function remind() {
       txns: must(txns),
       subs: must(subs),
       names: new Map(must(cats).map((c: { id: number; name: string }) => [c.id, c.name])),
+      income: new Set(must(cats).filter((c: { offsets_spent: boolean }) => !c.offsets_spent).map((c: { id: number }) => c.id)),
     };
   }
 

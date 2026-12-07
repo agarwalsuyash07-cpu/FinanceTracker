@@ -8,11 +8,11 @@ const yesterday = (hhmm: string) => iso(`${yesterdayIst}T${hhmm}:00+05:30`);
 const quiet = location.search.includes("quiet"); // ?quiet = a day with no payments yet, for the Inbox recap
 
 const spend = ["Food:🍔", "Groceries:🛒", "Transport:🚌", "Shopping:🛍️", "Subscriptions:🔁", "Bills:🧾", "Entertainment:🎬", "Education:📚", "Health:💊", "Travel:✈️", "Gifts:🎁", "Other:📦", "Lent:💸"];
-const income = ["Allowance:💰", "Repayment:🤝", "Refund:↩️", "Other income:💵"];
+const income = ["Repayment:🤝", "Refund:↩️", "Income:💵"];
 
 const tables: Record<string, Record<string, unknown>[]> = {
   categories: [...spend.map((s) => [s, "spend"]), ...income.map((s) => [s, "income"])].map(([s, kind], i) => ({
-    id: i + 1, name: s.split(":")[0], emoji: s.split(":")[1], sort: i + 1, kind,
+    id: i + 1, name: s.split(":")[0], emoji: s.split(":")[1], sort: i + 1, kind, offsets_spent: s !== "Income:💵",
   })),
   accounts: [
     { id: 1, name: "HDFC Savings", type: "savings", last4: "4821" },
@@ -40,6 +40,9 @@ const tables: Record<string, Record<string, unknown>[]> = {
     vpa_masked: null, category_id, note: id === 6 ? "Chai with the lab group" : null, status, source: id === 6 || id === 11 ? "manual" : "email",
     is_transfer: false, is_split: [5, 10, 11, 12].includes(id as number), subscription_id: id === 4 ? 1 : null,
   })).filter((t) => !(quiet && (t.occurred_at as string) >= iso(`${todayIst}T00:00:00+05:30`))),
+  account_balances: [
+    { account_id: 1, as_of: yesterday("07:40"), balance_paise: 1877037, source: "email" },
+  ],
   month_budgets: [{ month: `${todayIst.slice(0, 7)}-01`, total_paise: 1500000 }],
   budgets: [
     { category_id: 1, month: `${todayIst.slice(0, 7)}-01`, limit_paise: 120000 },
@@ -73,6 +76,7 @@ function query(table: string) {
     is: (k: string, v: unknown) => (tests.push((r) => r[k] === v), q),
     gte: (k: string, v: string) => (tests.push((r) => String(r[k]) >= v), q),
     lt: (k: string, v: string) => (tests.push((r) => String(r[k]) < v), q),
+    gt: (k: string, v: string) => (tests.push((r) => String(r[k]) > v), q),
     lte: (k: string, v: string) => (tests.push((r) => String(r[k]) <= v), q),
     then: (res: (r: { data: unknown; error: null }) => void) =>
       res({ data: (tables[table] ?? []).filter((r) => tests.every((t) => t(r))), error: null }),

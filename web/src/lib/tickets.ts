@@ -15,10 +15,9 @@ const TICKET: Record<string, string> = {
   Gifts: "#efa8e8",
   Other: "#cfc6ba",
   Lent: "#b7e3ee",
-  Allowance: "#c6e6a3",
   Repayment: "#a9c4ef",
   Refund: "#f3d29c",
-  "Other income": "#ddd5c9",
+  Income: "#c6e6a3",
 };
 
 export const ticketColor = (name?: string | null) => (name && TICKET[name]) || "#cfc6ba";

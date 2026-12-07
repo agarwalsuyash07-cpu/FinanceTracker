@@ -1,3 +1,4 @@
+import { parseBalance } from "./parsers/balance.ts";
 import { parseCcSpend } from "./parsers/cc_spend.ts";
 import { parseEmandate } from "./parsers/emandate.ts";
 import { parseUpiCredit } from "./parsers/upi_credit.ts";
@@ -15,5 +16,5 @@ export function normalize(body: string): string {
 export function parseEmail(body: string, receivedAt: string): Parsed | null {
   const text = normalize(body);
   return parseUpiDebit(text, receivedAt) ?? parseUpiCredit(text, receivedAt) ?? parseCcSpend(text) ??
-    parseEmandate(text);
+    parseEmandate(text) ?? parseBalance(text);
 }

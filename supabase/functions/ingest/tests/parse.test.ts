@@ -4,7 +4,7 @@ import { toPaise } from "../parsers/util.ts";
 import { expected, FIXTURES, loadFixture } from "./fixtures.ts";
 
 // *_live.txt = real Apps Script getPlainBody() payloads; they share expected.json with their base fixture.
-const LIVE = ["t3_cc_spend_live.txt"];
+const LIVE = ["t3_cc_spend_live.txt", "balance_live.txt"];
 
 for (const name of [...FIXTURES, ...LIVE]) {
   Deno.test(`parses ${name} to expected.json`, () => {

@@ -3,14 +3,14 @@ import type { Account, Category, Txn } from "../lib/db";
 import { tone } from "../lib/inbox";
 import { signedINR } from "../lib/money";
 import { splitTag } from "../lib/owed";
-import { ticketColor } from "../lib/tickets";
+import { isLent, ticketColor } from "../lib/tickets";
 
 const TONE = { out: "text-out", in: "text-in", transfer: "text-dim" };
 
 // One transaction line. Without onClick it renders read-only (months before tracking began).
 export function TxnRow({ t, category, account, onClick }: { t: Txn; category?: Category; account?: Account; onClick?: () => void }) {
   const pending = t.status === "pending";
-  const tag = splitTag(t); // skipped when it repeats the category ("Lent")
+  const tag = isLent(category) ? null : splitTag(t); // Lent already says it
   const body = (
     <>
       <span
@@ -23,7 +23,7 @@ export function TxnRow({ t, category, account, onClick }: { t: Txn; category?: C
         <span className="flex items-center gap-2 truncate text-[14px] text-dim">
           {account?.type === "credit_card" && <CardTag />}
           <span>{t.is_transfer ? "Transfer" : pending ? "Unsorted" : category?.name}</span>
-          {tag && tag !== category?.name && <span>{tag}</span>}
+          {tag && <span>{tag}</span>}
           {t.note && <span className="truncate italic">{t.note}</span>}
         </span>
       </span>
