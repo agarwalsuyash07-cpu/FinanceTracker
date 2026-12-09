@@ -69,19 +69,6 @@ describe("budgetView", () => {
   it("finds the day the budget would run out, subscriptions included", () => {
     expect(v.runOutOn).toBe("2026-12-26");
   });
-  it("gives safe-to-spend per day over the days after today, rounded to the paisa", () => {
-    expect(v.safePerDay).toBe(47619); // ₹10,000 left / 21 days
-    expect(budgetView({ ...base, total: 1500011 }).safePerDay).toBe(47620); // 47619.57 rounds up, not floored
-  });
-  it("spreads safe-to-spend over the rest of the month on the 1st", () => {
-    expect(budgetView({ ...base, now: new Date("2026-12-01T06:30:00Z") }).safePerDay).toBe(33333); // 30 days after the 1st
-  });
-  it("gives everything left as safe-to-spend on the last day", () => {
-    expect(budgetView({ ...base, now: new Date("2026-12-31T06:30:00Z") }).safePerDay).toBe(1000000);
-  });
-  it("gives zero safe-to-spend when already overspent", () => {
-    expect(budgetView({ ...base, total: 400000 }).safePerDay).toBe(0);
-  });
   it("counts money lent as sent, and its payback as received", () => {
     const lent = txn("2026-12-08T05:00:00Z", 30000, { category_id: 17, is_split: true });
     expect(budgetView({ ...base, txns: [...txns, lent] }).spent).toBe(530000);
@@ -143,6 +130,27 @@ describe("dayAllowance", () => {
   it("flags the month's budget as used up, with how far over", () => {
     const a = dayAllowance({ day: "2026-12-10", txns: [...plan.txns, txn(ist("2026-12-10"), 10000)], total: 400000, income: INCOME })!;
     expect([a.allowance, a.usedUp, a.overMonth]).toEqual([0, true, 110000]);
+  });
+  it("sets aside subscriptions still due this month, today's included; paused and other months left out", () => {
+    const subs = [sub("Netflix", 64900, "2026-12-20"), sub("Today", 10000, "2026-12-10"), sub("Paused", 99900, "2026-12-15", { active: false }), sub("Jan", 99900, "2027-01-02")];
+    expect(dayAllowance({ day: "2026-12-10", txns: plan.txns, total: 1500000, income: INCOME, subs })!.allowance).toBe(Math.round((1000000 - 64900 - 10000) / 22));
+  });
+  it("the user's example: ₹8,500 budget, ₹3,000 spent, ₹649 due → ₹211 a day for the 23 days from the 9th", () => {
+    const a = dayAllowance({ day: "2026-12-09", txns: [txn(ist("2026-12-02"), 300000)], total: 850000, income: INCOME, subs: [sub("Netflix", 64900, "2026-12-20")] })!;
+    expect(a.allowance).toBe(21091);
+  });
+  it("a subscription charged today stays set aside and doesn't eat today's spending", () => {
+    // Ingest moved next_due on to January once the charge arrived.
+    const charged = sub("Netflix", 64900, "2027-01-10", { last_charged: "2026-12-10" });
+    const a = dayAllowance({
+      day: "2026-12-10", total: 1500000, income: INCOME, subs: [charged],
+      txns: [...plan.txns, txn(ist("2026-12-10", "06:00"), 64900, { subscription_id: charged.id }), txn(ist("2026-12-10"), 20000)],
+    })!;
+    expect([a.allowance, a.spent]).toEqual([Math.round((1000000 - 64900) / 22), 20000]);
+  });
+  it("counts the budget used up once the set-aside subscriptions take what's left", () => {
+    const a = dayAllowance({ day: "2026-12-10", txns: plan.txns, total: 520000, income: INCOME, subs: [sub("Big", 30000, "2026-12-20")] })!;
+    expect([a.allowance, a.usedUp, a.overMonth]).toEqual([0, true, 0]);
   });
 });
 

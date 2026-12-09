@@ -3,7 +3,7 @@ import { SpentAmount } from "../components/Amount";
 import { BudgetSheet } from "../components/BudgetSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { SubscriptionSheet } from "../components/SubscriptionSheet";
-import { budgetView, nextDue, type Sub, subsPerMonth } from "../lib/budget";
+import { budgetView, dayAllowance, nextDue, type Sub, subsPerMonth } from "../lib/budget";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth, shortDate } from "../lib/dates";
 import { type Account, type Budget as BudgetData, type Category, loadBudget } from "../lib/db";
 import { incomeIds, TRACK_FROM } from "../lib/inbox";
@@ -35,6 +35,8 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
   const [now] = useState(() => new Date());
   const v = data?.total ? budgetView({ month, now, txns: data.txns, total: data.total, limits: data.limits, subs: data.subs, income: incomeIds(categories) }) : null;
   const today = istDayKey(now.toISOString());
+  // Same allowance as the Inbox stub, so the two screens always agree.
+  const a = v?.current ? dayAllowance({ day: today, txns: data!.txns, total: data!.total, income: incomeIds(categories), subs: data!.subs }) : null;
   // Active first; paused ones sink to the bottom, dimmed.
   const subs = data ? [...data.subs].sort((a, b) => Number(b.active) - Number(a.active)) : [];
   const pct = v && data?.total ? Math.min(100, Math.round((v.spent / data.total) * 100)) : 0;
@@ -107,7 +109,14 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
 
           <dl className="mx-4 mt-4 grid grid-cols-2 gap-2">
             <Stat label="Per day so far" value={formatINR(v.avgPerDay)} />
-            {v.current && <Stat label="Safe per day" value={formatINR(v.safePerDay)} strong />}
+            {a && (
+              <Stat
+                label={a.left < 0 && !a.usedUp ? "Over today" : "Left today"}
+                value={a.usedUp ? "Used up" : `${formatINR(Math.abs(a.left))} of ${inr(a.allowance)}`}
+                strong
+                alert={a.usedUp || a.left < 0}
+              />
+            )}
           </dl>
 
           <section aria-label="Categories" className="mt-5">
@@ -214,11 +223,11 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
   );
 }
 
-function Stat({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
+function Stat({ label, value, strong = false, alert = false }: { label: string; value: string; strong?: boolean; alert?: boolean }) {
   return (
     <div className="rounded-xl bg-rack px-3 py-2.5">
       <dt className="text-[12px] text-dim">{label}</dt>
-      <dd className={`mt-0.5 font-num text-[18px] font-bold ${strong ? "text-paper" : "text-muted"}`}>{value}</dd>
+      <dd className={`mt-0.5 font-num text-[18px] font-bold ${alert ? "text-alert" : strong ? "text-paper" : "text-muted"}`}>{value}</dd>
     </div>
   );
 }

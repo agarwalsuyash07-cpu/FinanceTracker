@@ -126,7 +126,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
           )}
           {planError && <p role="alert" className="mx-4 mt-3 text-[15px] text-alert">Couldn't load today's budget. Check your connection.</p>}
           {!plan && !planError && <div aria-busy className="mx-4 mt-4 h-[72px] rounded-xl bg-rack" />}
-          {plan && <TodayCard a={dayAllowance({ day: view.today, txns: plan.month.txns, total: plan.month.total, income })} onSetBudget={onOpenBudget} />}
+          {plan && <TodayCard a={dayAllowance({ day: view.today, txns: plan.month.txns, total: plan.month.total, income, subs: plan.month.subs })} onSetBudget={onOpenBudget} />}
           <BudgetLine plan={plan?.month ?? null} categories={categories} />
           <ReminderPrompt />
 
@@ -141,7 +141,7 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
             <h2 className="border-b border-seam px-4 py-2 text-[13px] font-semibold text-muted">Today</h2>
             {view.todays.length === 0 ? (
               <>
-                {yPlan && <YesterdayRecap r={dayRecap({ day: yesterday, txns: yPlan.txns, total: yPlan.total, income })} categories={categories} />}
+                {yPlan && <YesterdayRecap r={dayRecap({ day: yesterday, txns: yPlan.txns, total: yPlan.total, income, subs: yPlan.subs })} categories={categories} />}
                 <p className="px-4 pt-4 text-[14px] text-dim">No payments yet today. They land here about ten minutes after HDFC emails you.</p>
               </>
             ) : (
