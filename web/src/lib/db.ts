@@ -199,13 +199,16 @@ export async function deleteSub(id: number) {
   must(await supabase.from("subscriptions").delete().eq("id", id));
 }
 
+// Rows are only removed by the last request, so a failure part way loses no limits, and saving again finishes the job.
+// Limits go first: in a month still carrying the last plan over, they don't show until the month's own row exists.
 export async function saveBudget(ym: string, total: number, limits: Map<number, number>) {
   const month = `${ym}-01`;
-  must(await supabase.from("month_budgets").upsert({ month, total_paise: total }));
-  must(await supabase.from("budgets").delete().eq("month", month));
   if (limits.size) {
-    must(await supabase.from("budgets").insert([...limits].map(([category_id, limit_paise]) => ({ category_id, month, limit_paise }))));
+    must(await supabase.from("budgets").upsert([...limits].map(([category_id, limit_paise]) => ({ category_id, month, limit_paise }))));
   }
+  must(await supabase.from("month_budgets").upsert({ month, total_paise: total }));
+  const stale = supabase.from("budgets").delete().eq("month", month);
+  must(await (limits.size ? stale.not("category_id", "in", `(${[...limits.keys()]})`) : stale));
 }
 
 export type Anchor = { account_id: number; as_of: string; balance_paise: number };
