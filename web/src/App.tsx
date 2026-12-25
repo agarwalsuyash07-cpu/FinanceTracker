@@ -96,7 +96,7 @@ function Shell() {
       <main className="flex flex-1 flex-col pb-[calc(64px+env(safe-area-inset-bottom))]">
         {unreachable && <LoadError className="pt-16">Couldn't reach the server. Check your connection.</LoadError>}
         {/* The Inbox mounts before refs arrive, so its own loads start alongside them. */}
-        {!unreachable && tab === "inbox" && <Inbox categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} onOpenBudget={() => setTab("budget")} />}
+        {!unreachable && tab === "inbox" && <Inbox categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} onOpenBudget={() => setTab("budget")} notify={notify} />}
         {!unreachable && tab !== "inbox" && !refs.data && <div aria-busy className="mx-4 mt-16 h-24 rounded-xl bg-rack" />}
         {categories && accounts && (
           <>

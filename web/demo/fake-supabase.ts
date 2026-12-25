@@ -1,6 +1,6 @@
 // Dev-only stand-in for the Supabase client with SYNTHETIC data, for screenshots and end-to-end checks (vite.demo.config.ts).
 // Writes work and last until reload. URL switches: ?quiet · ?slow (1 s per request) · ?slow=300 · ?fail (all requests) ·
-// ?fail=writes · ?fail=<table or rpc name> · ?expired (session can't refresh). window.__demo changes them live and logs requests.
+// ?fail=writes · ?fail=<table or rpc name> or <op>:<table> · ?expired (session can't refresh). window.__demo changes them live and logs requests.
 import { AuthRetryableFetchError } from "@supabase/supabase-js";
 
 const iso = (d: string) => new Date(d).toISOString();
@@ -97,7 +97,7 @@ async function request(op: string, table: string, run: () => unknown): Promise<R
   demo.log.push({ at: performance.now(), op, table });
   const { delay, fail } = demo;
   if (delay) await new Promise((r) => setTimeout(r, delay));
-  if (fail === "all" || fail === table || (fail === "writes" && op !== "select")) return { data: null, error: { message: "demo failure" } };
+  if (fail === "all" || fail === table || fail === `${op}:${table}` || (fail === "writes" && op !== "select")) return { data: null, error: { message: "demo failure" } };
   try {
     return { data: structuredClone(run() ?? null), error: null };
   } catch (e) {
@@ -169,6 +169,7 @@ function query(table: string) {
     or: (expr: string) => where(orTest(expr)),
     in: (k: string, v: unknown[]) => where((r) => v.includes(r[k])),
     eq: (k: string, v: unknown) => where((r) => r[k] === v),
+    neq: (k: string, v: unknown) => where((r) => r[k] !== v),
     is: (k: string, v: unknown) => where((r) => r[k] === v),
     not: (k: string, o: string, v: unknown) =>
       where((r) => (o === "in" ? !String(v).replace(/[()]/g, "").split(",").includes(String(r[k])) : r[k] !== v)),

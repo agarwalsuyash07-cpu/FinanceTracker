@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { SpentAmount } from "../components/Amount";
 import { BalanceSheet } from "../components/BalanceSheet";
 import { BudgetLine } from "../components/BudgetLine";
@@ -10,19 +10,21 @@ import { SortSheet } from "../components/SortSheet";
 import { TodayCard, YesterdayRecap } from "../components/TodayCard";
 import { TxnRow } from "../components/TxnRow";
 import { dayAllowance, dayRecap } from "../lib/budget";
-import { useCached } from "../lib/cache";
+import { refreshShown, useCached } from "../lib/cache";
 import { currentMonth, dayLabel, istDayKey, shortDate } from "../lib/dates";
-import { type Account, type Category, loadBalances, loadBudget, loadInbox, type Txn } from "../lib/db";
+import { type Account, type Category, loadBalances, loadBudget, loadHistory, loadInbox, type Txn } from "../lib/db";
 import { inboxView, incomeIds, liveBalance, TRACK_FROM } from "../lib/inbox";
 import { formatINR, signedINR } from "../lib/money";
+import { saves, withSorted } from "../lib/saves";
 
 // Today's ledger (IST), with unsorted leftovers from earlier tracked days pinned on top.
-export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOpenBudget }: {
+export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOpenBudget, notify }: {
   categories?: Category[]; // both missing until refs arrive; nothing is worked out from them before that
   accounts?: Account[];
   onCount: (n: number) => void;
   onAddCash: () => void;
   onOpenBudget: () => void;
+  notify: (m: string) => void;
 }) {
   const ready = categories.length > 0;
   // oxlint-disable-next-line react/purity -- read fresh on every render, so "today" moves on after a resume
@@ -35,6 +37,8 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
   const budget = useCached(`budget:${month}`, () => loadBudget(month), { persist: true });
   const prevBudget = useCached(prevMonth && `budget:${prevMonth}`, () => loadBudget(prevMonth!));
   const accountBalances = useCached("balances", loadBalances, { persist: true });
+  const history = useCached("history", loadHistory, { persist: true });
+  const sorted = useSyncExternalStore(saves.subscribe, saves.sorted);
   const [sorting, setSorting] = useState<Txn[] | null>(null);
   const [editing, setEditing] = useState<Txn | null>(null);
   const [settingBalance, setSettingBalance] = useState<"bank" | "cash" | null>(null);
@@ -45,10 +49,10 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
   const balances = accountBalances.data;
 
   const reload = () => {
-    for (const q of [inbox, budget, prevBudget, accountBalances]) q.reload();
+    for (const q of [inbox, budget, prevBudget, accountBalances, history]) q.reload();
   };
 
-  const view = inbox.data && ready ? inboxView(inbox.data, income, now) : null;
+  const view = inbox.data && ready ? inboxView(withSorted(inbox.data, sorted), income, now) : null;
   const anchorOf = (a?: Account) => balances?.anchors.find((x) => x.account_id === a?.id) ?? null;
   const balanceOf = (a?: Account) => (balances ? liveBalance(anchorOf(a), balances.txns) : null);
   const count = view?.queue.length;
@@ -66,7 +70,11 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
   const yPlan = yesterday.slice(0, 7) === month ? plan : prevBudget.data;
   const cat = (id: number | null) => categories.find((c) => c.id === id);
   const acct = (id: number) => accounts.find((a) => a.id === id);
-  const open = (t: Txn) => (t.status === "pending" ? setSorting([t, ...view!.queue.filter((q) => q !== t)]) : setEditing(t));
+  const open = (t: Txn) => {
+    if (saves.saving(t.id)) return; // a second write now could double or undo the one on its way
+    if (t.status === "pending") setSorting([t, ...view!.queue.filter((q) => q !== t)]);
+    else setEditing(t);
+  };
   const row = (t: Txn) => (
     <li key={t.id}>
       <TxnRow t={t} category={cat(t.category_id)} account={acct(t.account_id)} onClick={() => open(t)} />
@@ -163,9 +171,12 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
           queue={sorting}
           categories={categories}
           accounts={accounts}
+          history={history.data}
+          notify={notify}
           onClose={() => {
             setSorting(null);
-            reload();
+            // Only once every save has landed, or sorted rows would flash back as unsorted.
+            saves.settled().then(refreshShown);
           }}
         />
       )}

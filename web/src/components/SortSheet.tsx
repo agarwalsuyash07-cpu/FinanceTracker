@@ -3,6 +3,8 @@ import { dayLabel, istDayKey, istTime } from "../lib/dates";
 import { type Account, type Category, confirmTxn, markTransfer, type Txn } from "../lib/db";
 import { tone } from "../lib/inbox";
 import { signedINR } from "../lib/money";
+import { giveBack, handBack, saves, takeFailures } from "../lib/saves";
+import { lastCategory, type Past } from "../lib/suggest";
 import { accountLabel, isLent, ticketColor } from "../lib/tickets";
 import { Amount } from "./Amount";
 import { TicketGrid } from "./TicketGrid";
@@ -11,12 +13,16 @@ import { CardTag } from "./TxnRow";
 const PUNCH_MS = 320;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const named = (t: Txn) => `${t.payee ?? "Cash"} ${signedINR(t.amount_paise, tone(t))}`;
 
 // End-of-day sorting: one paper stub at a time; a category tap punches it and the next rises.
-export function SortSheet({ queue: initial, categories, accounts, onClose }: {
+// The save carries on behind; if it fails, the payment comes back.
+export function SortSheet({ queue: initial, categories, accounts, history, notify, onClose }: {
   queue: Txn[];
   categories: Category[];
   accounts: Account[];
+  history?: Past[]; // missing just means no "Last time" hint
+  notify: (m: string) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -27,7 +33,10 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
   const [always, setAlways] = useState(false);
   const [transfer, setTransfer] = useState(false);
   const [punch, setPunch] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Txn[]>([]);
+  const [justSorted, setJustSorted] = useState<(Past & { id: number })[]>([]);
+  // Held for one punch after each tap, so a double tap can't also sort the payment that follows.
+  const locked = useRef(false);
 
   useEffect(() => {
     ref.current?.showModal();
@@ -36,6 +45,17 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
   useEffect(() => {
     if (queue.length === 0) ref.current?.close();
   }, [queue]);
+  useEffect(
+    () =>
+      takeFailures((lost, rows) => {
+        if (!ref.current?.open) return false;
+        setQueue((q) => giveBack(q, rows));
+        setFailed((f) => [...f.filter((x) => x.id !== lost.id), lost]);
+        setJustSorted((s) => s.filter((x) => !rows.some((r) => r.id === x.id)));
+        return true;
+      }),
+    [],
+  );
 
   const t = queue[0];
   if (!t) return <dialog ref={ref} onClose={onClose} />;
@@ -46,6 +66,10 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
   const toneNow = tone(t);
   const cash = accounts.find((a) => a.type === "cash");
 
+  const past = [...justSorted.filter((s) => s.id !== t.id), ...(history ?? [])]; // this tap's own pick isn't "last time"
+  const lastId = lastCategory(past, t, grid.map((c) => c.id));
+  const lost = failed.filter((f) => queue.some((x) => x.id === f.id));
+
   function reset() {
     setNote("");
     setNoteOpen(false);
@@ -54,31 +78,46 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
     setTransfer(false);
   }
 
-  async function saveTransfer(cashId: number | null) {
-    setError(null);
-    try {
-      await markTransfer(t, cashId);
-      setQueue((q) => q.filter((x) => x !== t));
-      reset();
-    } catch {
-      setError("Couldn't save that. Check your connection and try again.");
-    }
+  function lock() {
+    if (locked.current) return false;
+    locked.current = true;
+    setTimeout(() => (locked.current = false), PUNCH_MS);
+    return true;
   }
 
-  async function pick(categoryId: number) {
-    if (punch !== null) return;
-    setError(null);
-    setPunch(categoryId);
-    await wait(reducedMotion() ? 0 : PUNCH_MS);
-    try {
-      await confirmTxn(t, categoryId, { note: note.trim() || t.note, split: split || isLent(categories.find((c) => c.id === categoryId)), always });
-      setQueue((q) => q.filter((x) => x !== t && !(always && t.payee && x.payee === t.payee)));
-      reset();
-    } catch {
-      setError("Couldn't save that. Check your connection and tap the category again.");
-    } finally {
-      setPunch(null);
-    }
+  // Saves behind the punch: the next payment rises on time however slow the network is.
+  async function commit(punchId: number, changes: [Txn, Partial<Txn>][], save: () => Promise<void>) {
+    const tapped = t;
+    const rows = changes.map(([x]) => x);
+    const punched = wait(reducedMotion() ? 0 : PUNCH_MS);
+    setPunch(punchId);
+    const result = saves.start(changes.map(([x, patch]) => [x.id, patch]), `${tapped.direction}:${tapped.payee ?? tapped.id}`, save);
+    result.then(async (ok) => {
+      if (ok) return;
+      await punched; // so the payment has left the queue before it comes back
+      if (!handBack(tapped, rows)) notify(`Couldn't save ${named(tapped)}. Sort it again from the Inbox.`);
+    });
+    await punched;
+    setQueue((q) => q.filter((x) => !rows.some((r) => r.id === x.id)));
+    reset();
+    setPunch(null);
+  }
+
+  function saveTransfer(cashId: number | null) {
+    if (!lock()) return;
+    const patch = { status: "confirmed", is_transfer: true, category_id: null, is_split: false } as const;
+    commit(-1, [[t, patch]], () => markTransfer(t, cashId));
+  }
+
+  function pick(categoryId: number) {
+    if (!lock()) return;
+    const opts = { note: note.trim() || t.note, split: split || isLent(categories.find((c) => c.id === categoryId)), always };
+    const done = { status: "confirmed", category_id: categoryId } as const;
+    const same = always && t.payee ? queue.filter((x) => x !== t && x.payee === t.payee && x.direction === t.direction) : [];
+    setJustSorted((s) => [{ id: t.id, payee: t.payee, direction: t.direction, category_id: categoryId }, ...s]);
+    commit(categoryId, [[t, { ...done, note: opts.note, is_split: opts.split }], ...same.map((x): [Txn, Partial<Txn>] => [x, done])], () =>
+      confirmTxn(t, categoryId, opts),
+    );
   }
 
   return (
@@ -149,7 +188,11 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
           />
         )}
         {split && <p className="mx-4 mt-1 text-[14px] text-muted">You'll add who owes what on the Who owes me tab.</p>}
-        {error && <p role="alert" className="mx-4 mt-2 text-[14px] text-alert">{error}</p>}
+        {lost.length > 0 && (
+          <p role="alert" className="mx-4 mt-2 text-[14px] text-alert">
+            Couldn't save {lost.map(named).join(", ")}. Check your connection and sort {lost.length === 1 ? "it" : "them"} again.
+          </p>
+        )}
 
         <ul className="mt-2 min-h-0 flex-1 overflow-hidden px-4" aria-label="Up next">
           {queue.slice(1, 5).map((n) => (
@@ -157,6 +200,7 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
               <button
                 type="button"
                 onClick={() => {
+                  if (punch !== null) return;
                   reset();
                   setQueue((q) => [n, ...q.filter((x) => x !== n)]);
                 }}
@@ -176,14 +220,14 @@ export function SortSheet({ queue: initial, categories, accounts, onClose }: {
             <div className="flex flex-col gap-2">
               <p className="text-[14px] text-muted">Money moving between my own accounts never counts as spent.</p>
               {cash && account?.type === "savings" && t.direction === "debit" && (
-                <button type="button" onClick={() => saveTransfer(cash.id)} className="h-14 rounded-xl border border-seam text-[17px] font-bold">Cash withdrawal</button>
+                <button type="button" onClick={() => saveTransfer(cash.id)} disabled={punch !== null} className="h-14 rounded-xl border border-seam text-[17px] font-bold">Cash withdrawal</button>
               )}
-              <button type="button" onClick={() => saveTransfer(null)} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink">
+              <button type="button" onClick={() => saveTransfer(null)} disabled={punch !== null} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink">
                 {account?.type === "savings" && t.direction === "debit" ? "Card bill or other account" : "Save as transfer"}
               </button>
             </div>
           ) : (
-            <TicketGrid categories={grid} onPick={pick} activeId={punch} disabled={punch !== null} />
+            <TicketGrid categories={grid} onPick={pick} activeId={punch} lastId={lastId} disabled={punch !== null} />
           )}
         </div>
       </div>
