@@ -2,6 +2,7 @@ import { type LimitRow, limitsFor, type Sub } from "./budget";
 import { istDayKey, monthRange } from "./dates";
 import { TRACK_FROM } from "./inbox";
 import type { Owed } from "./owed";
+import type { Past } from "./suggest";
 import { supabase } from "./supabase";
 
 export type Category = { id: number; name: string; emoji: string | null; sort: number; kind: "spend" | "income"; offsets_spent: boolean };
@@ -52,20 +53,25 @@ export async function loadInbox(now = new Date()): Promise<Txn[]> {
   );
 }
 
-// "Always" saves a payee rule and sorts every other pending payment from that payee.
+// "Always" saves a payee rule and sorts every other pending payment from that payee, in the same direction.
+// The tapped payment is written last, so a failure anywhere leaves it in the Inbox.
 export async function confirmTxn(t: Txn, categoryId: number, opts: { note: string | null; split: boolean; always: boolean }) {
+  if (opts.always && t.payee) {
+    must(
+      await supabase.from("payee_rules")
+        .upsert({ match_text: t.payee, category_id: categoryId, direction: t.direction }, { onConflict: "match_text,direction" }),
+    );
+    must(
+      await supabase.from("transactions").update({ category_id: categoryId, status: "confirmed" })
+        .eq("status", "pending").eq("payee", t.payee).eq("direction", t.direction)
+        .gte("occurred_at", istStart(TRACK_FROM)).neq("id", t.id),
+    );
+  }
   must(
     await supabase.from("transactions")
       .update({ category_id: categoryId, status: "confirmed", note: opts.note, is_split: opts.split })
       .eq("id", t.id),
   );
-  if (opts.always && t.payee) {
-    must(await supabase.from("payee_rules").upsert({ match_text: t.payee, category_id: categoryId }, { onConflict: "match_text" }));
-    must(
-      await supabase.from("transactions").update({ category_id: categoryId, status: "confirmed" })
-        .eq("status", "pending").eq("payee", t.payee),
-    );
-  }
 }
 
 export async function addCash(amountPaise: number, categoryId: number, note: string | null, split: boolean, cashAccountId: number) {
@@ -85,15 +91,17 @@ export async function addCash(amountPaise: number, categoryId: number, note: str
 }
 
 // Marks a payment as money moving between my own accounts; a savings withdrawal into cash also adds the cash side.
+// Cash side first, so a failure leaves the payment to retry; its upi_ref is unique, so a retry can't add it twice.
 export async function markTransfer(t: Txn, cashAccountId: number | null) {
+  if (cashAccountId !== null) {
+    must(
+      await supabase.from("transactions").upsert({
+        upi_ref: `cash:${t.id}`, account_id: cashAccountId, direction: "credit", amount_paise: t.amount_paise,
+        occurred_at: t.occurred_at, note: "From savings", is_transfer: true, status: "confirmed", source: "manual",
+      }, { onConflict: "upi_ref" }),
+    );
+  }
   must(await supabase.from("transactions").update({ is_transfer: true, status: "confirmed", category_id: null, is_split: false }).eq("id", t.id));
-  if (cashAccountId === null) return;
-  must(
-    await supabase.from("transactions").insert({
-      account_id: cashAccountId, direction: "credit", amount_paise: t.amount_paise, occurred_at: t.occurred_at,
-      note: "From savings", is_transfer: true, status: "confirmed", source: "manual",
-    }),
-  );
 }
 
 // Search spans all months; otherwise the list is one IST month.
@@ -108,6 +116,15 @@ export async function loadTxns(f: { month: string; categoryId: number | null; ac
   if (f.categoryId) qb = qb.eq("category_id", f.categoryId);
   if (f.accountId) qb = qb.eq("account_id", f.accountId);
   return must(await qb.limit(1000));
+}
+
+// What past payees were filed as, newest first, for the "Last time" hint.
+export async function loadHistory(): Promise<Past[]> {
+  return must(
+    await supabase.from("transactions").select("payee,direction,category_id")
+      .eq("status", "confirmed").not("category_id", "is", null).not("payee", "is", null)
+      .order("occurred_at", { ascending: false }).limit(500),
+  );
 }
 
 export async function updateTxn(id: number, patch: TxnPatch) {
