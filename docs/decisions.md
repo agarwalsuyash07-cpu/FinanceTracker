@@ -202,7 +202,7 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 - **The phone keeps a copy of the last data** (your call). `useCached` (web/src/lib/cache.ts) shows it at once and always refreshes; still no TanStack Query, since keeping last-known data and dropping late replies is all that was needed. Cost: payments and balances sit unencrypted in the app's `localStorage` until sign-out. Bank email text is never saved.
 - **Offline isn't signed out.** auth-js returns "no session" when it can't refresh the token, so Login shows only when there's no error with it, or on `SIGNED_OUT`.
 - **Refresh on return** (`visibilitychange`), without remounting, so open sheets keep what you typed. "Today" and the current month move on too.
-- **Sorting doesn't wait for the network.** The next payment rises after the punch; a failed save puts the payment back, or shows a toast if the sheet is closed. This makes the M3 "confirms are optimistic" line true.
+- **Sorting doesn't wait for the network.** The next payment rises after the punch; a failed save puts the payment back with its note and Split, and shows a toast if the sheet is closed. This makes the M3 "confirms are optimistic" line true.
 - **Payee rules have a direction** (migration `payee_rules_direction`): some payees both pay and get paid, and "Always" on one side was filing the other. It also no longer touches payments from before 1 Dec.
 - **"Last time" is a hint, not a rule**: the category last used for the same payee and direction is marked, and a tap still files it.
 - **Cash withdrawals carry `upi_ref = cash:<payment id>`** on the cash row, so the unique index stops a double tap or a retry adding it twice. Cash rows made before this don't have it.

@@ -9,7 +9,7 @@ import { useCached } from "../lib/cache";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth } from "../lib/dates";
 import { type Account, type Category, loadTxns, loadUnreadable, type RawEmail, type Txn } from "../lib/db";
 import { incomeIds, isTracked, spentOf } from "../lib/inbox";
-import { saves } from "../lib/saves";
+import { saves, withSorted } from "../lib/saves";
 import { accountLabel } from "../lib/tickets";
 
 const select = "h-11 min-w-0 flex-1 rounded-xl border border-seam bg-rack px-2 text-[16px]";
@@ -124,7 +124,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
                     t={t}
                     category={categories.find((c) => c.id === t.category_id)}
                     account={accounts.find((a) => a.id === t.account_id)}
-                    onClick={isTracked(t) ? () => !saves.saving(t.id) && setEditing(t) : undefined} // a sorting save on its way would undo the edit
+                    onClick={isTracked(t) ? () => !saves.saving(t.id) && setEditing(withSorted([t], saves.sorted())[0]) : undefined} // a sorting save on its way would undo the edit; one just finished may not be in the list yet
                   />
                 </li>
               ))}

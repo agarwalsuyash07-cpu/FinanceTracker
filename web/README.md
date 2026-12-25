@@ -123,7 +123,7 @@ web/
 | File | Contents | Tested |
 |---|---|---|
 | `supabase.ts` | The one client (persisted, auto-refreshed session) | — |
-| `db.ts` | Row types (`Txn`, `Category`, `Account`, `Budget`) and every query/mutation. `must()` turns a Supabase error into a throw | — |
+| `db.ts` | Row types (`Txn`, `Category`, `Account`, `Budget`) and every query/mutation. `must()` turns a Supabase error into a throw | partly |
 | `cache.ts` | `useCached(key, loader, { persist })`: last-known data at once, then a refresh on mount, key change and resume. Persisted keys live in `localStorage` under `ft:v1:` | ✓ |
 | `saves.ts` | Sorting saves still in flight, so rows don't flash back as unsorted and failures return to the queue | ✓ |
 | `suggest.ts` | `lastCategory`: what a payee was filed as last time, same direction only | ✓ |
