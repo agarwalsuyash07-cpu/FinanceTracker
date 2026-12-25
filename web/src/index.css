@@ -30,6 +30,19 @@ body {
   color: var(--color-paper);
 }
 
+/* The page behind a sheet or the Add cash screen stays put. The gutter is always reserved, so locking shifts nothing. */
+html {
+  scrollbar-gutter: stable;
+}
+
+html:has(dialog[open], [data-overlay]) {
+  overflow: hidden;
+}
+
+dialog {
+  overscroll-behavior: contain;
+}
+
 body {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;

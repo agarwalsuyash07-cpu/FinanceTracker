@@ -53,7 +53,7 @@ export function AddCash({ categories, cash, notify, onClose, onSaved }: {
   );
 
   return (
-    <section className="fixed inset-0 z-30 flex flex-col bg-satchel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+    <section data-overlay className="fixed inset-0 z-30 flex flex-col bg-satchel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       {step === "category" ? (
         <>
           {back(<span className="font-num text-[24px] font-bold text-paper">{formatINR(paise!)}</span>, () => setStep("amount"))}
