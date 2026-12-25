@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { AssignSheet } from "../components/AssignSheet";
 import { DebtSheet } from "../components/DebtSheet";
+import { LoadError } from "../components/LoadError";
 import { PaybackSheet } from "../components/PaybackSheet";
 import { TxnRow } from "../components/TxnRow";
+import { useCached } from "../lib/cache";
 import { dayLabel, istDayKey } from "../lib/dates";
 import { type Account, type Category, loadOwedData, settleOwed, type Txn } from "../lib/db";
 import { formatINR, signedINR } from "../lib/money";
@@ -11,8 +13,7 @@ import { isLent } from "../lib/tickets";
 
 // Who owes me: splits waiting for names, open debts per person, then what's been paid back.
 export function Owed({ categories, accounts, notify }: { categories: Category[]; accounts: Account[]; notify: (m: string) => void }) {
-  const [data, setData] = useState<{ owed: OwedRow[]; splits: Txn[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, reload } = useCached("owed", loadOwedData, { persist: true });
   const [assigning, setAssigning] = useState<Txn | null>(null);
   const [debtSheet, setDebtSheet] = useState<OwedRow | "new" | null>(null);
   const [paying, setPaying] = useState<OwedRow | null>(null);
@@ -20,18 +21,11 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
   const [showSettled, setShowSettled] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const reload = useCallback(() => {
-    loadOwedData()
-      .then((d) => {
-        setData(d);
-        setError(null);
-      })
-      .catch(() => setError("Couldn't load who owes you. Check your connection."));
-  }, []);
-  useEffect(reload, [reload]);
-
-  if (error) return <p role="alert" className="px-4 pt-16 text-[16px] text-alert">{error}</p>;
-  if (!data) return <div aria-busy className="mx-4 mt-16 h-24 rounded-xl bg-rack" />;
+  if (!data) {
+    return error
+      ? <LoadError className="pt-16">Couldn't load who owes you. Check your connection.</LoadError>
+      : <div aria-busy className="mx-4 mt-16 h-24 rounded-xl bg-rack" />;
+  }
 
   const txnById = new Map(data.splits.map((t) => [t.id, t]));
   const needNames = data.splits.filter((t) => !data.owed.some((o) => o.transaction_id === t.id));
@@ -74,6 +68,8 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
           <span className="font-num text-[30px] font-extrabold leading-tight text-in">{signedINR(totalOpen, "in")}</span>
         </p>
       </div>
+
+      {!!error && <LoadError>Couldn't refresh. This may be out of date.</LoadError>}
 
       {needNames.length > 0 && (
         <section aria-label="Split, add who owes" className="mt-4">

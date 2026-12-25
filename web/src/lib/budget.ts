@@ -146,3 +146,9 @@ export function nextDue(s: Pick<Sub, "cycle" | "next_due">, today: string): stri
 // What active subscriptions cost per month; a yearly one counts as a twelfth, rounded to the paisa.
 export const subsPerMonth = (subs: Sub[]) =>
   subs.reduce((t, s) => (!s.active ? t : t + (s.cycle === "yearly" ? Math.round(s.amount_paise / 12) : s.amount_paise)), 0);
+
+export type LimitRow = { category_id: number; limit_paise: number; month: string };
+
+// The category limits that belong to the plan's own month row; a plan with none stays empty.
+export const limitsFor = (rows: LimitRow[], month: string | undefined) =>
+  new Map(rows.filter((r) => r.month === month).map((r) => [r.category_id, r.limit_paise]));
