@@ -44,6 +44,22 @@ describe("confirmTxn with Always", () => {
 });
 
 describe("markTransfer into cash", () => {
+  it("leaves no cash behind when the payment ends up filed as something else", async () => {
+    const t = { ...get(1) } as unknown as Txn;
+    demo().fail = "update:transactions"; // the cash row can be taken back at once
+    await expect(markTransfer(t, 3)).rejects.toThrow();
+    expect(cashRows()).toHaveLength(0);
+
+    let calls = 0; // now the network dies right after the cash row: taking it back fails too
+    Object.defineProperty(demo(), "fail", { configurable: true, get: () => (calls++ ? "all" : "") });
+    await expect(markTransfer(t, 3)).rejects.toThrow();
+    Object.defineProperty(demo(), "fail", { configurable: true, writable: true, value: "" });
+    expect(cashRows()).toHaveLength(1);
+    await confirmTxn(t, 1, { ...opts, always: false });
+    expect(cashRows()).toHaveLength(0);
+    expect(get(1)).toMatchObject({ status: "confirmed", category_id: 1 });
+  });
+
   it("leaves the payment pending if the cash row fails, and a retry adds one row", async () => {
     const t = { ...get(1) } as unknown as Txn;
     demo().fail = "upsert:transactions";

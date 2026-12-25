@@ -27,9 +27,11 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [queue, setQueue] = useState(initial);
-  const [note, setNote] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [split, setSplit] = useState(false);
+  const t = queue.at(0);
+  const [shownId, setShownId] = useState(t?.id);
+  const [note, setNote] = useState(t?.note ?? "");
+  const [noteOpen, setNoteOpen] = useState(!!t?.note);
+  const [split, setSplit] = useState(t?.is_split ?? false);
   const [always, setAlways] = useState(false);
   const [transfer, setTransfer] = useState(false);
   const [punch, setPunch] = useState<number | null>(null);
@@ -57,7 +59,15 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
     [],
   );
 
-  const t = queue[0];
+  // A new payment on the stub starts from its own note and Split (one that failed to save still has them).
+  if (t?.id !== shownId) {
+    setShownId(t?.id);
+    setNote(t?.note ?? "");
+    setNoteOpen(!!t?.note);
+    setSplit(t?.is_split ?? false);
+    setAlways(false);
+    setTransfer(false);
+  }
   if (!t) return <dialog ref={ref} onClose={onClose} />;
 
   const kind = t.direction === "credit" ? "income" : "spend";
@@ -70,14 +80,6 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
   const lastId = lastCategory(past, t, grid.map((c) => c.id));
   const lost = failed.filter((f) => queue.some((x) => x.id === f.id));
 
-  function reset() {
-    setNote("");
-    setNoteOpen(false);
-    setSplit(false);
-    setAlways(false);
-    setTransfer(false);
-  }
-
   function lock() {
     if (locked.current) return false;
     locked.current = true;
@@ -86,12 +88,12 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
   }
 
   // Saves behind the punch: the next payment rises on time however slow the network is.
-  async function commit(punchId: number, changes: [Txn, Partial<Txn>][], save: () => Promise<void>) {
-    const tapped = t;
-    const rows = changes.map(([x]) => x);
+  async function commit(tapped: Txn, punchId: number, changes: [Txn, Partial<Txn>][], save: () => Promise<void>) {
+    const draft = { note: note.trim() || null, is_split: split };
+    const rows = changes.map(([x]) => (x.id === tapped.id ? { ...x, ...draft } : x));
     const punched = wait(reducedMotion() ? 0 : PUNCH_MS);
     setPunch(punchId);
-    const result = saves.start(changes.map(([x, patch]) => [x.id, patch]), `${tapped.direction}:${tapped.payee ?? tapped.id}`, save);
+    const result = saves.start(changes.map(([x, patch]) => [x.id, patch]), `${tapped.direction}:${tapped.payee ?? tapped.id}`, save, [tapped.id, draft]);
     result.then(async (ok) => {
       if (ok) return;
       await punched; // so the payment has left the queue before it comes back
@@ -99,23 +101,22 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
     });
     await punched;
     setQueue((q) => q.filter((x) => !rows.some((r) => r.id === x.id)));
-    reset();
     setPunch(null);
   }
 
-  function saveTransfer(cashId: number | null) {
+  function saveTransfer(t: Txn, cashId: number | null) {
     if (!lock()) return;
     const patch = { status: "confirmed", is_transfer: true, category_id: null, is_split: false } as const;
-    commit(-1, [[t, patch]], () => markTransfer(t, cashId));
+    commit(t, -1, [[t, patch]], () => markTransfer(t, cashId));
   }
 
-  function pick(categoryId: number) {
+  function pick(t: Txn, categoryId: number) {
     if (!lock()) return;
-    const opts = { note: note.trim() || t.note, split: split || isLent(categories.find((c) => c.id === categoryId)), always };
+    const opts = { note: note.trim() || null, split: split || isLent(categories.find((c) => c.id === categoryId)), always };
     const done = { status: "confirmed", category_id: categoryId } as const;
     const same = always && t.payee ? queue.filter((x) => x !== t && x.payee === t.payee && x.direction === t.direction) : [];
     setJustSorted((s) => [{ id: t.id, payee: t.payee, direction: t.direction, category_id: categoryId }, ...s]);
-    commit(categoryId, [[t, { ...done, note: opts.note, is_split: opts.split }], ...same.map((x): [Txn, Partial<Txn>] => [x, done])], () =>
+    commit(t, categoryId, [[t, { ...done, note: opts.note, is_split: opts.split }], ...same.map((x): [Txn, Partial<Txn>] => [x, done])], () =>
       confirmTxn(t, categoryId, opts),
     );
   }
@@ -201,7 +202,6 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
                 type="button"
                 onClick={() => {
                   if (punch !== null) return;
-                  reset();
                   setQueue((q) => [n, ...q.filter((x) => x !== n)]);
                 }}
                 className="flex min-h-11 w-full items-center gap-3 border-t border-seam text-left"
@@ -220,14 +220,14 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
             <div className="flex flex-col gap-2">
               <p className="text-[14px] text-muted">Money moving between my own accounts never counts as spent.</p>
               {cash && account?.type === "savings" && t.direction === "debit" && (
-                <button type="button" onClick={() => saveTransfer(cash.id)} disabled={punch !== null} className="h-14 rounded-xl border border-seam text-[17px] font-bold">Cash withdrawal</button>
+                <button type="button" onClick={() => saveTransfer(t, cash.id)} disabled={punch !== null} className="h-14 rounded-xl border border-seam text-[17px] font-bold">Cash withdrawal</button>
               )}
-              <button type="button" onClick={() => saveTransfer(null)} disabled={punch !== null} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink">
+              <button type="button" onClick={() => saveTransfer(t, null)} disabled={punch !== null} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink">
                 {account?.type === "savings" && t.direction === "debit" ? "Card bill or other account" : "Save as transfer"}
               </button>
             </div>
           ) : (
-            <TicketGrid categories={grid} onPick={pick} activeId={punch} lastId={lastId} disabled={punch !== null} />
+            <TicketGrid categories={grid} onPick={(id) => pick(t, id)} activeId={punch} lastId={lastId} disabled={punch !== null} />
           )}
         </div>
       </div>

@@ -53,9 +53,19 @@ export async function loadInbox(now = new Date()): Promise<Txn[]> {
   );
 }
 
+// Cash rows whose payment then failed to save as a transfer, and that couldn't be taken back either.
+// Whatever the payment is saved as next clears them first, or cash in hand would stay too high.
+const strayCash = new Set<number>();
+async function dropStrayCash(txnId: number) {
+  if (!strayCash.has(txnId)) return;
+  must(await supabase.from("transactions").delete().eq("upi_ref", `cash:${txnId}`));
+  strayCash.delete(txnId);
+}
+
 // "Always" saves a payee rule and sorts every other pending payment from that payee, in the same direction.
 // The tapped payment is written last, so a failure anywhere leaves it in the Inbox.
 export async function confirmTxn(t: Txn, categoryId: number, opts: { note: string | null; split: boolean; always: boolean }) {
+  await dropStrayCash(t.id);
   if (opts.always && t.payee) {
     must(
       await supabase.from("payee_rules")
@@ -93,7 +103,8 @@ export async function addCash(amountPaise: number, categoryId: number, note: str
 // Marks a payment as money moving between my own accounts; a savings withdrawal into cash also adds the cash side.
 // Cash side first, so a failure leaves the payment to retry; its upi_ref is unique, so a retry can't add it twice.
 export async function markTransfer(t: Txn, cashAccountId: number | null) {
-  if (cashAccountId !== null) {
+  if (cashAccountId === null) await dropStrayCash(t.id);
+  else {
     must(
       await supabase.from("transactions").upsert({
         upi_ref: `cash:${t.id}`, account_id: cashAccountId, direction: "credit", amount_paise: t.amount_paise,
@@ -101,7 +112,16 @@ export async function markTransfer(t: Txn, cashAccountId: number | null) {
       }, { onConflict: "upi_ref" }),
     );
   }
-  must(await supabase.from("transactions").update({ is_transfer: true, status: "confirmed", category_id: null, is_split: false }).eq("id", t.id));
+  try {
+    must(await supabase.from("transactions").update({ is_transfer: true, status: "confirmed", category_id: null, is_split: false }).eq("id", t.id));
+    strayCash.delete(t.id);
+  } catch (e) {
+    if (cashAccountId !== null) {
+      strayCash.add(t.id);
+      await dropStrayCash(t.id).catch(() => {}); // still offline: left for the next save
+    }
+    throw e;
+  }
 }
 
 // Search spans all months; otherwise the list is one IST month.
@@ -128,6 +148,7 @@ export async function loadHistory(): Promise<Past[]> {
 }
 
 export async function updateTxn(id: number, patch: TxnPatch) {
+  await dropStrayCash(id);
   must(await supabase.from("transactions").update(patch).eq("id", id));
 }
 

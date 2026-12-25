@@ -25,6 +25,12 @@ describe("saves", () => {
     expect(s.saving(1)).toBe(false);
   });
 
+  it("keeps the note and Split typed on a payment whose save failed", async () => {
+    const s = createSaves();
+    await s.start([[1, done], [2, done]], "a", () => Promise.reject(new Error("no")), [1, { note: "Lunch", is_split: true }]);
+    expect(withSorted([txn(1), txn(2)], s.sorted())).toEqual([txn(1, { note: "Lunch", is_split: true }), txn(2)]);
+  });
+
   it("keeps a saved row sorted over stale data, but never overrides what the server has since sorted", async () => {
     const s = createSaves();
     await s.start([[1, done]], "a", async () => {});

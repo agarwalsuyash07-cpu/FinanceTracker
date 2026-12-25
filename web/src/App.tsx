@@ -122,7 +122,8 @@ function Shell() {
       )}
 
       {toast && (
-        <p role="status" className="fixed inset-x-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 rounded-xl bg-paper px-4 py-3 text-[15px] font-semibold text-ink">
+        // A popover, so it also shows above an open sheet.
+        <p role="status" popover="manual" ref={(el) => el?.showPopover?.()} className="fixed inset-x-4 top-auto w-auto bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 rounded-xl bg-paper px-4 py-3 text-[15px] font-semibold text-ink">
           {toast}
         </p>
       )}

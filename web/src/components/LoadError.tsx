@@ -1,7 +1,17 @@
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { useState } from "react";
 import { refreshShown } from "../lib/cache";
+import { supabase } from "../lib/supabase";
 
-// A load that failed, with a Retry that reloads everything on screen.
+// Reloads what's on screen. When the session couldn't be refreshed, auth-js repeats that failure for a minute
+// even once the network is back; only a page reload clears it, and what's saved shows again at once.
+async function retry() {
+  const { error } = await supabase.auth.getSession();
+  if (isAuthRetryableFetchError(error)) location.reload();
+  else await refreshShown();
+}
+
+// A load that failed, with a Retry.
 export function LoadError({ children, className = "pt-4" }: { children: React.ReactNode; className?: string }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -12,7 +22,7 @@ export function LoadError({ children, className = "pt-4" }: { children: React.Re
         disabled={busy}
         onClick={() => {
           setBusy(true);
-          refreshShown().finally(() => setBusy(false));
+          retry().finally(() => setBusy(false));
         }}
         className="min-h-11 font-semibold text-paper underline underline-offset-4 disabled:opacity-60"
       >
