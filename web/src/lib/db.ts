@@ -67,9 +67,10 @@ export async function confirmTxn(t: Txn, categoryId: number, opts: { note: strin
         .gte("occurred_at", istStart(TRACK_FROM)).neq("id", t.id),
     );
   }
+  await dropCash(t.id);
   must(
     await supabase.from("transactions")
-      .update({ category_id: categoryId, status: "confirmed", note: opts.note, is_split: opts.split })
+      .update({ category_id: categoryId, status: "confirmed", note: opts.note, is_split: opts.split, is_transfer: false })
       .eq("id", t.id),
   );
 }
@@ -94,6 +95,12 @@ export async function addCash(amountPaise: number, categoryId: number, note: str
 // One transaction in the DB, which takes the amount and time from the stored payment.
 export async function markTransfer(t: Txn, cashAccountId: number | null) {
   must(await supabase.rpc("mark_transfer", { p_txn: t.id, p_cash_account: cashAccountId }));
+}
+
+// Removes the cash side of a payment that isn't a withdrawal: marking it can succeed with the reply lost,
+// so the app may not know a cash row exists. Run before the payment is saved, so a failure can be retried.
+export async function dropCash(txnId: number) {
+  must(await supabase.from("transactions").delete().eq("upi_ref", `cash:${txnId}`));
 }
 
 // Search spans all months; otherwise the list is one IST month.
@@ -125,6 +132,7 @@ export async function updateTxn(id: number, patch: TxnPatch) {
 
 // Deletes a payment (e.g. a duplicate); its bank email stays in raw_emails, so nothing is lost.
 export async function deleteTxn(id: number) {
+  await dropCash(id);
   must(await supabase.from("transactions").delete().eq("id", id));
 }
 

@@ -15,6 +15,7 @@ export function DeleteButton({ label, disabled, onDelete }: { label: string; dis
           armedAt.current = e.timeStamp;
           setArmed(true);
         } else if (e.timeStamp - armedAt.current >= ARM_MS) onDelete();
+        else armedAt.current = e.timeStamp; // still tapping fast
       }}
       onKeyDown={(e) => {
         if (e.repeat) e.preventDefault(); // a held Enter keeps clicking

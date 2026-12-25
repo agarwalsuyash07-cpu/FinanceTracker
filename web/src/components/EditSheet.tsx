@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fromIstInput, toIstInput } from "../lib/dates";
-import { type Account, type Category, deleteTxn, markTransfer, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
+import { type Account, type Category, deleteTxn, dropCash, markTransfer, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { accountLabel, isLent } from "../lib/tickets";
 import { DeleteButton } from "./DeleteButton";
@@ -75,6 +75,8 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         await updateTxn(txn.id, fields);
         await markTransfer(txn, cash!.id);
       } else {
+        // No longer a withdrawal, or one whose reply was lost.
+        if (!transfer || !txn.is_transfer) await dropCash(txn.id);
         await updateTxn(txn.id, {
           ...fields,
           category_id: transfer ? null : Number(categoryId),
@@ -91,6 +93,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
       ref={ref}
       tabIndex={-1}
       onClose={onClose}
+      onCancel={(e) => busy && e.preventDefault()} // leaving wouldn't stop the save, and would hide its failure
       aria-labelledby="edit-title"
       className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper outline-none backdrop:bg-black/60"
     >
@@ -104,7 +107,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
       >
         <div className="flex items-center justify-between">
           <h2 id="edit-title" className="text-[20px] font-bold">Edit transaction</h2>
-          <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted">
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted disabled:text-dim">
             Cancel
           </button>
         </div>

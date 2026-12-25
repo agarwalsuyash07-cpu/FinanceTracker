@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { confirmTxn, markTransfer, type Txn } from "./db";
+import { confirmTxn, deleteTxn, dropCash, markTransfer, type Txn } from "./db";
 
 // "as string" keeps tsc from pulling the demo into the app build.
 vi.mock("./supabase", () => import("../../demo/fake-supabase" as string));
@@ -70,6 +70,24 @@ describe("markTransfer", () => {
     await markTransfer(t(), null);
     expect(cashRows()).toHaveLength(0);
     expect(get(1)).toMatchObject({ is_transfer: true, status: "confirmed" });
+  });
+
+  it("leaves no cash behind when the reply was lost and the payment is then filed as spending or deleted", async () => {
+    const seen = t(); // the app still thinks it's pending
+    await markTransfer(seen, 3);
+    await confirmTxn(seen, 1, { ...opts, always: false });
+    expect(cashRows()).toHaveLength(0);
+    expect(get(1)).toMatchObject({ is_transfer: false, category_id: 1, status: "confirmed" });
+    await markTransfer(seen, 3);
+    await deleteTxn(1);
+    expect(cashRows()).toHaveLength(0);
+  });
+
+  it("drops only that payment's cash side", async () => {
+    await markTransfer(t(), 3);
+    await markTransfer(get(2) as unknown as Txn, 3);
+    await dropCash(1);
+    expect(cashRows()).toMatchObject([{ upi_ref: "cash:2" }]);
   });
 
   it("refuses cash from money in, or into an account that isn't cash", async () => {

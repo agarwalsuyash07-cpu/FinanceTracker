@@ -213,8 +213,8 @@ with synthetic data, for screenshots without signing in. Never part of the produ
 
 ## 2026-12-25 — Issues #20 to #23
 
-- **Marking a transfer is one database transaction** (migration `mark_transfer`): the payment and the cash side of a withdrawal are written together or not at all, using the stored amount and time. "Card bill or other account" removes a cash row left for that payment. Owner-only; `anon` can't run it. Deploy the migration before the app. Un-marking a transfer still leaves its cash row to delete by hand.
-- **A finished save closes only its own sheet** and refreshes whatever is on screen, so a slow one can't close a sheet opened after it.
+- **Marking a transfer is one database transaction** (migration `mark_transfer`): the payment and the cash side of a withdrawal are written together or not at all, using the stored amount and time. "Card bill or other account" removes a cash row left for that payment. Owner-only; `anon` can't run it. Deploy the migration before the app. Filing a payment under a category, un-marking a transfer or deleting the payment first removes its `cash:` row (`dropCash`), because the marking may have succeeded with its reply lost. Cash rows from before 25 Dec have no link and still need deleting by hand; changing the amount of a marked withdrawal doesn't change its cash row.
+- **A finished save closes only its own sheet** and refreshes whatever is on screen, so a slow one can't close a sheet opened after it. Cancel is off while a save runs: leaving never stopped the save, it only hid a failure and let the old values be saved over the new.
 - **Deletes ignore taps for half a second after "Tap again to delete"** (`DeleteButton`), so a double tap can't confirm.
 - **One error, one Retry** per screen. If saved data is still showing after 3 s without a reply, a small line says so.
 - **Failed sorts are counted in one toast.** With a sheet open, the toast sits at the top, clear of the buttons.

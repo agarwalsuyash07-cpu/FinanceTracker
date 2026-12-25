@@ -48,7 +48,7 @@ export function AddCash({ categories, cash, notify, onClose, onSaved }: {
   }
 
   const back = (label: React.ReactNode, onClick: () => void) => (
-    <button type="button" onClick={onClick} className="mx-2 mt-2 flex min-h-11 items-center gap-1 self-start px-2 text-muted">
+    <button type="button" disabled={saving !== null} onClick={onClick} className="mx-2 mt-2 flex min-h-11 items-center gap-1 self-start px-2 text-muted">
       <ChevronLeft />
       {label}
     </button>
