@@ -22,7 +22,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
   categories: Category[];
   accounts: Account[];
   history?: Past[]; // missing just means no "Last time" hint
-  notify: (m: string) => void;
+  notify: (m: string, unsaved?: number[]) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -97,7 +97,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
     result.then(async (ok) => {
       if (ok) return;
       await punched; // so the payment has left the queue before it comes back
-      if (!handBack(tapped, rows)) notify(`Couldn't save ${named(tapped)}. Sort it again from the Inbox.`);
+      if (!handBack(tapped, rows)) notify(`Couldn't save ${named(tapped)}. Sort it again from the Inbox.`, rows.map((r) => r.id));
     });
     await punched;
     setQueue((q) => q.filter((x) => !rows.some((r) => r.id === x.id)));

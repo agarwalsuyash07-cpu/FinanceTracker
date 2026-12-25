@@ -72,18 +72,25 @@ function Shell() {
   const [tab, setTab] = useState<Tab>(() => (location.hash === "#list" ? "list" : location.hash === "#owed" ? "owed" : location.hash === "#budget" ? "budget" : "inbox"));
   const [adding, setAdding] = useState(location.hash === "#add");
   const [pending, setPending] = useState<number | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; unsaved: number[] } | null>(null); // unsaved: payments whose sort failed
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0); // one tab's scroll position means nothing on another
   }, [tab]);
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 2600);
+    const id = setTimeout(() => setToast(null), toast.unsaved.length ? 6000 : 2600);
     return () => clearTimeout(id);
   }, [toast]);
 
-  const notify = useCallback((m: string) => setToast(m), []);
+  // Sorts failing close together would replace each other's toast, so they're counted into one.
+  const notify = useCallback((m: string, unsaved: number[] = []) => {
+    setToast((t) => {
+      const ids = unsaved.length ? [...new Set([...(t?.unsaved ?? []), ...unsaved])] : [];
+      const several = ids.length > unsaved.length;
+      return { text: several ? `Couldn't save ${ids.length} payments. Sort them again from the Inbox.` : m, unsaved: ids };
+    });
+  }, []);
   const onCount = useCallback((n: number) => setPending(n), []);
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
@@ -130,8 +137,8 @@ function Shell() {
 
       {toast && (
         // A popover, so it also shows above an open sheet.
-        <p role="status" popover="manual" ref={(el) => el?.showPopover?.()} className="fixed inset-x-4 top-auto w-auto bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 rounded-xl bg-paper px-4 py-3 text-[15px] font-semibold text-ink">
-          {toast}
+        <p role="status" popover="manual" ref={(el) => el?.showPopover?.()} className={`fixed inset-x-4 top-auto w-auto ${toast.unsaved.length ? "bottom-[calc(148px+env(safe-area-inset-bottom))]" : "bottom-[calc(76px+env(safe-area-inset-bottom))]"} z-40 rounded-xl bg-paper px-4 py-3 text-[15px] font-semibold text-ink`}>
+          {toast.text}
         </p>
       )}
 
