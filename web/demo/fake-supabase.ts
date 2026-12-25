@@ -1,6 +1,8 @@
 // Dev-only stand-in for the Supabase client with SYNTHETIC data, for screenshots and end-to-end checks (vite.demo.config.ts).
 // Writes work and last until reload. URL switches: ?quiet · ?slow (1 s per request) · ?slow=300 · ?fail (all requests) ·
 // ?fail=writes · ?fail=<table or rpc name> · ?expired (session can't refresh). window.__demo changes them live and logs requests.
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
+
 const iso = (d: string) => new Date(d).toISOString();
 // Today's rows sit a few minutes after IST midnight so the demo Inbox always has a "today".
 const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
@@ -210,7 +212,7 @@ export const supabase = {
   auth: {
     getSession: async () => {
       if (demo.delay) await new Promise((r) => setTimeout(r, demo.delay));
-      if (params.has("expired")) return { data: { session: null }, error: { name: "AuthRetryableFetchError", message: "Failed to fetch", status: 0 } };
+      if (params.has("expired")) return { data: { session: null }, error: new AuthRetryableFetchError("Failed to fetch", 0) };
       return { data: { session: location.hash === "#login" ? null : session }, error: null };
     },
     onAuthStateChange: (cb: typeof onAuth) => {

@@ -1,4 +1,4 @@
-import type { Sub } from "./budget";
+import { type LimitRow, limitsFor, type Sub } from "./budget";
 import { istDayKey, monthRange } from "./dates";
 import { TRACK_FROM } from "./inbox";
 import type { Owed } from "./owed";
@@ -171,20 +171,17 @@ const monthTxns = async (ym: string) => {
 
 // The plan in force for a month = the latest month_budgets row on or before it, with that same month's category limits.
 export async function loadBudget(ym: string): Promise<Budget> {
-  const [plan, txns, subs] = await Promise.all([
+  // Limits are fetched for every month up to this one, so they needn't wait for the plan; limitsFor picks its month.
+  const [plan, allLimits, txns, subs] = await Promise.all([
     supabase.from("month_budgets").select("month,total_paise").lte("month", `${ym}-01`).order("month", { ascending: false }).limit(1),
+    supabase.from("budgets").select("category_id,limit_paise,month").lte("month", `${ym}-01`).order("month", { ascending: false }),
     monthTxns(ym),
     supabase.from("subscriptions").select(SUB_COLS).order("merchant"),
   ]);
   const row = must<{ month: string; total_paise: number }[]>(plan)[0];
-  const limits = row
-    ? must<{ category_id: number; limit_paise: number }[]>(
-      await supabase.from("budgets").select("category_id,limit_paise").eq("month", row.month),
-    )
-    : [];
   return {
     total: row?.total_paise ?? null,
-    limits: new Map(limits.map((l) => [l.category_id, l.limit_paise])),
+    limits: limitsFor(must<LimitRow[]>(allLimits), row?.month),
     txns,
     subs: must<Sub[]>(subs),
   };
@@ -214,11 +211,12 @@ export async function saveBudget(ym: string, total: number, limits: Map<number, 
 export type Anchor = { account_id: number; as_of: string; balance_paise: number };
 
 // Latest anchor per account, plus those accounts' transactions since the oldest of them.
-export async function loadBalances(accountIds: number[]): Promise<{ anchors: Anchor[]; txns: Txn[] }> {
+// Only the bank and cash accounts get anchors, so this needn't wait for the account list.
+export async function loadBalances(): Promise<{ anchors: Anchor[]; txns: Txn[] }> {
   const all = must<Anchor[]>(
-    await supabase.from("account_balances").select("account_id,as_of,balance_paise").in("account_id", accountIds).order("as_of", { ascending: false }),
+    await supabase.from("account_balances").select("account_id,as_of,balance_paise").order("as_of", { ascending: false }),
   );
-  const anchors = accountIds.flatMap((id) => all.find((a) => a.account_id === id) ?? []);
+  const anchors = all.filter((a, i) => all.findIndex((x) => x.account_id === a.account_id) === i);
   if (!anchors.length) return { anchors, txns: [] };
   const from = new Date(Math.min(...anchors.map((a) => Date.parse(a.as_of)))).toISOString();
   const txns = must<Txn[]>(await supabase.from("transactions").select(COLS).in("account_id", anchors.map((a) => a.account_id)).gt("occurred_at", from));
