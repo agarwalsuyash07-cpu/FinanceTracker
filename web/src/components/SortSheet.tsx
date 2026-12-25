@@ -47,6 +47,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
   useEffect(() => {
     if (queue.length === 0) ref.current?.close();
   }, [queue]);
+  useEffect(() => ref.current?.scrollTo(0, 0), [t?.id]); // a short screen may have scrolled to reach a ticket
   useEffect(
     () =>
       takeFailures((lost, rows) => {
@@ -128,7 +129,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
       aria-label="Sort payments"
       className="m-0 h-dvh max-h-none w-full max-w-none bg-satchel p-0 text-paper"
     >
-      <div className="flex h-full flex-col pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      <div className="flex min-h-full flex-col pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
         <div className="flex items-center justify-between px-4 pt-2">
           <p className="text-[15px] text-muted">{queue.length} left to sort</p>
           <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-paper">
@@ -195,7 +196,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
           </p>
         )}
 
-        <ul className="mt-2 min-h-0 flex-1 overflow-hidden px-4" aria-label="Up next">
+        <ul className="mt-2 min-h-0 grow basis-0 overflow-hidden px-4" aria-label="Up next">
           {queue.slice(1, 5).map((n) => (
             <li key={n.id}>
               <button
