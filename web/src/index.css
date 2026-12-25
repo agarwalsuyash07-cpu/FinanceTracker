@@ -43,6 +43,22 @@ dialog {
   overscroll-behavior: contain;
 }
 
+/* With a sheet open the toast goes to the top, short of the Cancel and Done buttons on the right, so it covers no action.
+   The border sets it off from the paper stub. Add cash has its Back button on the left and a field below, so it makes room instead. */
+html:has(dialog[open], [data-overlay]) [data-toast] {
+  top: calc(env(safe-area-inset-top) + 8px);
+  bottom: auto;
+}
+
+html:has(dialog[open]) [data-toast] {
+  right: 9rem;
+  border: 2px solid var(--color-satchel);
+}
+
+html:has([data-toast]) [data-overlay] {
+  padding-top: calc(env(safe-area-inset-top) + 5.5rem);
+}
+
 /* One failed load, one Retry: the screen's own error stands for the categories-and-accounts one. */
 main:has(> section [data-load-error], > [data-load-error]) > [data-refs-error],
 main:has([data-load-error]) > [data-connecting] {

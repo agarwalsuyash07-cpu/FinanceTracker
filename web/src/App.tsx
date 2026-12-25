@@ -84,6 +84,19 @@ function Shell() {
   }, [toast]);
 
   // Sorts failing close together would replace each other's toast, so they're counted into one.
+  // A sheet opened after the toast would cover it, so the toast goes back on top of the pile.
+  useEffect(() => {
+    if (!toast) return;
+    const opened = new MutationObserver((changes) => {
+      if (!changes.some((c) => (c.target as Element).matches("dialog[open]"))) return;
+      const el = document.querySelector<HTMLElement>("[data-toast]");
+      el?.hidePopover?.();
+      el?.showPopover?.();
+    });
+    opened.observe(document.body, { subtree: true, attributeFilter: ["open"] });
+    return () => opened.disconnect();
+  }, [toast]);
+
   const notify = useCallback((m: string, unsaved: number[] = []) => {
     setToast((t) => {
       const ids = unsaved.length ? [...new Set([...(t?.unsaved ?? []), ...unsaved])] : [];
@@ -137,7 +150,7 @@ function Shell() {
 
       {toast && (
         // A popover, so it also shows above an open sheet.
-        <p role="status" popover="manual" ref={(el) => el?.showPopover?.()} className={`fixed inset-x-4 top-auto w-auto ${toast.unsaved.length ? "bottom-[calc(148px+env(safe-area-inset-bottom))]" : "bottom-[calc(76px+env(safe-area-inset-bottom))]"} z-40 rounded-xl bg-paper px-4 py-3 text-[15px] font-semibold text-ink`}>
+        <p data-toast role="status" popover="manual" ref={(el) => el?.showPopover?.()} className={`fixed inset-x-4 top-auto w-auto ${toast.unsaved.length ? "bottom-[calc(148px+env(safe-area-inset-bottom))]" : "bottom-[calc(76px+env(safe-area-inset-bottom))]"} z-40 rounded-xl bg-paper px-4 py-3 text-[15px] font-semibold text-ink`}>
           {toast.text}
         </p>
       )}
