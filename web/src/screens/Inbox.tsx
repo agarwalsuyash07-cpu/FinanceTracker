@@ -109,7 +109,7 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
                 const anchor = anchorOf(a);
                 const live = balanceOf(a);
                 return a && (
-                  <button key={kind} type="button" onClick={() => setSettingBalance(kind)} className="flex min-h-11 flex-col items-start justify-start text-left">
+                  <button key={kind} type="button" onClick={() => setSettingBalance(kind)} className="flex min-h-11 min-w-11 flex-col items-start justify-start text-left">
                     <span className="block text-[13px] text-dim">{label}</span>
                     {live === null ? (
                       <span className="text-[17px] font-semibold text-paper underline underline-offset-4">Set</span>

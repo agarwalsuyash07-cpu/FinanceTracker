@@ -26,12 +26,13 @@ export function TodayCard({ a, onSetBudget }: { a: ReturnType<typeof dayAllowanc
           </p>
         </>
       ) : (
-        <p className="flex items-baseline justify-between gap-3">
-          <span className={over ? "text-out-ink" : ""}>
+        // "of ₹x" drops to its own line as a whole when the amounts are too long to share one.
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <span className={`whitespace-nowrap ${over ? "text-out-ink" : ""}`}>
             <span className="font-num text-[34px] font-extrabold leading-none">{formatINR(Math.abs(a.left))}</span>
             <span className="ml-1.5 text-[16px] font-semibold">{over ? "over today" : "left today"}</span>
           </span>
-          <span className="shrink-0 text-[14px] text-ink-soft">of {formatINR(a.allowance)}</span>
+          <span className="whitespace-nowrap text-[14px] text-ink-soft">of {formatINR(a.allowance)}</span>
         </p>
       )}
     </article>
