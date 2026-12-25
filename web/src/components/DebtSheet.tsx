@@ -3,6 +3,7 @@ import { istDayKey } from "../lib/dates";
 import { addDebt, deleteDebt, updateDebt } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { lentOn, type Owed } from "../lib/owed";
+import { DeleteButton } from "./DeleteButton";
 
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`.replace(/\.00$/, "");
 const field = "h-12 w-full rounded-xl border border-seam bg-rack px-4 text-[16px] placeholder:text-dim";
@@ -21,7 +22,6 @@ export function DebtSheet({ debt, names, onClose, onSaved }: {
   const [lent, setLent] = useState(() => (debt ? lentOn(debt) : istDayKey(new Date().toISOString())));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [armedDelete, setArmedDelete] = useState(false);
 
   useEffect(() => {
     ref.current?.showModal();
@@ -36,6 +36,7 @@ export function DebtSheet({ debt, names, onClose, onSaved }: {
     setError(null);
     try {
       await fn();
+      ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
       onSaved();
     } catch {
       setError("Couldn't save. Check your connection and try again.");
@@ -89,14 +90,7 @@ export function DebtSheet({ debt, names, onClose, onSaved }: {
           {debt ? "Save changes" : "Add"}
         </button>
         {debt && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (armedDelete ? run(() => deleteDebt(debt.id)) : setArmedDelete(true))}
-            className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
-          >
-            {armedDelete ? "Tap again to delete" : "Delete"}
-          </button>
+          <DeleteButton label="Delete" disabled={busy} onDelete={() => run(() => deleteDebt(debt.id))} />
         )}
       </form>
     </dialog>

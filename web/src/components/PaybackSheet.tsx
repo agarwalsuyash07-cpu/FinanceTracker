@@ -42,6 +42,7 @@ export function PaybackSheet({ debt, label, onClose, onSaved }: {
           setError(null);
           try {
             await settleDebt(debt.id, paise!);
+            ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
             onSaved();
           } catch {
             setError("Couldn't save. Check your connection and try again.");
