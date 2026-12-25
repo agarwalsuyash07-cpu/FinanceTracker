@@ -43,6 +43,11 @@ dialog {
   overscroll-behavior: contain;
 }
 
+/* One failed load, one Retry: the screen's own error stands for the categories-and-accounts one. */
+main:has(> section [data-load-error], > [data-load-error]) > [data-refs-error] {
+  display: none;
+}
+
 body {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;

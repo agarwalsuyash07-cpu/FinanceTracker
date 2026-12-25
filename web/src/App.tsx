@@ -105,7 +105,11 @@ function Shell() {
             {tab === "list" && <Transactions categories={categories} accounts={accounts} onSignOut={signOut} />}
           </>
         )}
-        {refs.data && !!refs.error && <LoadError>Couldn't refresh categories and accounts. They may be out of date.</LoadError>}
+        {refs.data && !!refs.error && (
+          <div data-refs-error>
+            <LoadError>Couldn't refresh categories and accounts. They may be out of date.</LoadError>
+          </div>
+        )}
       </main>
 
       {adding && categories && accounts && (
