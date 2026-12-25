@@ -80,7 +80,7 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
           Inbox
           {view && view.queue.length > 0 && <span className="font-num text-[22px] font-semibold text-dim">{view.queue.length} to sort</span>}
         </h1>
-        <button type="button" onClick={onAddCash} disabled={!ready} className="flex min-h-11 items-center gap-1 rounded-full border border-seam pl-2 pr-3 text-[15px] font-semibold">
+        <button type="button" onClick={onAddCash} disabled={!ready} className="flex min-h-11 items-center gap-1 rounded-full border border-seam pl-2 pr-3 text-[15px] font-semibold disabled:opacity-40">
           <PlusIcon />
           Cash
         </button>
