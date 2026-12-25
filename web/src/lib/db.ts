@@ -216,6 +216,16 @@ export async function saveBudget(ym: string, total: number, limits: Map<number, 
   must(await (limits.size ? stale.not("category_id", "in", `(${[...limits.keys()]})`) : stale));
 }
 
+export type RawEmail = { id: number; received_at: string; subject: string | null; body: string };
+
+// Bank emails that never became a payment, newest first.
+export async function loadUnreadable(): Promise<RawEmail[]> {
+  return must(
+    await supabase.from("raw_emails").select("id,received_at,subject,body")
+      .in("parse_status", ["unparsed", "error"]).order("received_at", { ascending: false }),
+  );
+}
+
 export type Anchor = { account_id: number; as_of: string; balance_paise: number };
 
 // Latest anchor per account, plus those accounts' transactions since the oldest of them.

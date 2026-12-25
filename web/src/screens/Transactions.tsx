@@ -4,13 +4,14 @@ import { EditSheet } from "../components/EditSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { LoadError } from "../components/LoadError";
 import { TxnRow } from "../components/TxnRow";
+import { UnreadableSheet } from "../components/UnreadableSheet";
 import { useCached } from "../lib/cache";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth } from "../lib/dates";
-import { type Account, type Category, loadTxns, type Txn } from "../lib/db";
+import { type Account, type Category, loadTxns, loadUnreadable, type RawEmail, type Txn } from "../lib/db";
 import { incomeIds, isTracked, spentOf } from "../lib/inbox";
 import { accountLabel } from "../lib/tickets";
 
-const select = "h-11 min-w-0 flex-1 rounded-xl border border-seam bg-rack px-3 text-[15px]";
+const select = "h-11 min-w-0 flex-1 rounded-xl border border-seam bg-rack px-2 text-[16px]";
 
 export function Transactions({ categories, accounts, onSignOut }: { categories: Category[]; accounts: Account[]; onSignOut: () => void }) {
   const [picked, setPicked] = useState<string | null>(null); // null follows the current month, so it rolls over
@@ -28,6 +29,11 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
     () => loadTxns({ month, categoryId, accountId, q }),
     { persist: !filter && month === currentMonth() },
   );
+
+  // Not persisted: email bodies stay in memory only. A failure just leaves the button out.
+  const unreadable = useCached(filter ? null : "unreadable", loadUnreadable);
+  const unread = unreadable.error ? 0 : unreadable.data?.length ?? 0;
+  const [emails, setEmails] = useState<RawEmail[] | null>(null); // what the sheet opened with, so a refresh can't close it
 
   useEffect(() => {
     const id = setTimeout(() => setQ(search), 250);
@@ -126,9 +132,17 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
         ))}
       </div>
 
-      <button type="button" onClick={onSignOut} className="mx-auto mb-4 mt-10 min-h-11 px-4 text-[14px] font-semibold text-dim">
+      {unread > 0 && (
+        <button type="button" onClick={() => setEmails(unreadable.data!)} className="mx-auto mt-8 min-h-11 px-4 text-[14px] font-semibold text-muted">
+          {unread === 1 ? "1 bank email couldn't be read" : `${unread} bank emails couldn't be read`}
+        </button>
+      )}
+
+      <button type="button" onClick={onSignOut} className={`mx-auto mb-4 min-h-11 ${unread > 0 ? "mt-2" : "mt-10"} px-4 text-[14px] font-semibold text-dim`}>
         Sign out
       </button>
+
+      {emails && <UnreadableSheet emails={emails} onClose={() => setEmails(null)} />}
 
       {editing && (
         <EditSheet
