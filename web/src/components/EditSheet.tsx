@@ -3,6 +3,7 @@ import { fromIstInput, toIstInput } from "../lib/dates";
 import { type Account, type Category, deleteTxn, markTransfer, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { accountLabel, isLent } from "../lib/tickets";
+import { DeleteButton } from "./DeleteButton";
 
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`;
 const field = "h-12 w-full rounded-xl border border-seam bg-rack px-4 text-[16px] placeholder:text-dim";
@@ -25,7 +26,6 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
   const [split, setSplit] = useState(txn.is_split);
   const [transfer, setTransfer] = useState(txn.is_transfer);
   const [intoCash, setIntoCash] = useState(false);
-  const [armedDelete, setArmedDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -151,14 +151,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         <button type="submit" disabled={busy || !!invalid} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink disabled:bg-rack disabled:text-dim">
           Save changes
         </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => (armedDelete ? run(() => deleteTxn(txn.id)) : setArmedDelete(true))}
-          className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
-        >
-          {armedDelete ? "Tap again to delete" : "Delete payment"}
-        </button>
+        <DeleteButton label="Delete payment" disabled={busy} onDelete={() => run(() => deleteTxn(txn.id))} />
       </form>
     </dialog>
   );

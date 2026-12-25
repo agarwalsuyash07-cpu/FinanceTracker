@@ -3,6 +3,7 @@ import type { Sub } from "../lib/budget";
 import { type Account, deleteSub, saveSub } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { accountLabel } from "../lib/tickets";
+import { DeleteButton } from "./DeleteButton";
 
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`.replace(/\.00$/, "");
 const field = "h-12 w-full rounded-xl border border-seam bg-rack px-4 text-[16px] placeholder:text-dim";
@@ -23,7 +24,6 @@ export function SubscriptionSheet({ sub, due, accounts, onClose, onSaved }: {
   const [nextDue, setNextDue] = useState(due ?? "");
   const [accountId, setAccountId] = useState(String(sub?.account_id ?? accounts.find((a) => a.type === "credit_card")?.id ?? ""));
   const [active, setActive] = useState(sub?.active ?? true);
-  const [armedDelete, setArmedDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,14 +105,7 @@ export function SubscriptionSheet({ sub, due, accounts, onClose, onSaved }: {
           {sub ? "Save changes" : "Add subscription"}
         </button>
         {sub && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (armedDelete ? run(() => deleteSub(sub.id)) : setArmedDelete(true))}
-            className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
-          >
-            {armedDelete ? "Tap again to delete" : "Delete subscription"}
-          </button>
+          <DeleteButton label="Delete subscription" disabled={busy} onDelete={() => run(() => deleteSub(sub.id))} />
         )}
       </form>
     </dialog>
