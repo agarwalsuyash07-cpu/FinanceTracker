@@ -196,3 +196,17 @@ with synthetic data, for screenshots without signing in. Never part of the produ
   - **Anchor time = when the balance email arrived, not the "as on" date.** On the real Nov–Dec emails every transaction before arrival was already inside the figure, including after-midnight ones (21 Nov 01:02 ₹388 credit, 28 Nov 01:21 ₹20 debit); a date-only cutoff was off in 2 of 4 weeks. Tested with the real 27 Nov → 4 Dec numbers (web/src/lib/inbox.test.ts).
   - HDFC "Available balance … as on 04-DEC-26" emails parse as `BALANCE` (`parsers/balance.ts`); `ingest_email` stores the anchor on the savings account. Manual "Set bank balance" / "Set cash in hand" anchors are true as of the tap. No anchor → a tappable "Set".
 - **Transfers can now be marked** (was impossible: nothing set `is_transfer`). Sort sheet "Transfer" toggle and an edit-sheet checkbox. A savings debit can be filed as "Cash withdrawal", which also adds a cash credit marked transfer (the cash side). shortcut: un-marking a transfer later doesn't remove that cash row; delete it by hand.
+
+## 2026-12-25 — Speed and reliability pass
+
+- **The phone keeps a copy of the last data** (your call). `useCached` (web/src/lib/cache.ts) shows it at once and always refreshes; still no TanStack Query, since keeping last-known data and dropping late replies is all that was needed. Cost: payments and balances sit unencrypted in the app's `localStorage` until sign-out. Bank email text is never saved.
+- **Offline isn't signed out.** auth-js returns "no session" when it can't refresh the token, so Login shows only when there's no error with it, or on `SIGNED_OUT`.
+- **Refresh on return** (`visibilitychange`), without remounting, so open sheets keep what you typed. "Today" and the current month move on too.
+- **Sorting doesn't wait for the network.** The next payment rises after the punch; a failed save puts the payment back with its note and Split, and shows a toast if the sheet is closed. This makes the M3 "confirms are optimistic" line true.
+- **Payee rules have a direction** (migration `payee_rules_direction`): some payees both pay and get paid, and "Always" on one side was filing the other. It also no longer touches payments from before 1 Dec.
+- **"Last time" is a hint, not a rule**: the category last used for the same payee and direction is marked, and a tap still files it.
+- **Cash withdrawals carry `upi_ref = cash:<payment id>`** on the cash row, so the unique index stops a double tap or a retry adding it twice. Cash rows made before this don't have it.
+- **`saveBudget` deletes last**: limits are written, then the total, then removed limits are deleted. A failure part way loses no limits, and saving again finishes the job. Cost: until then, a removed limit can still show.
+- **Paid-back debts can be reopened**, and **bank emails that couldn't be read** are listed at the bottom of Transactions.
+- **Fonts are precached** (latin, plus latin-ext because ₹ is there) and `/assets/*` is cached for a year (web/vercel.json).
+- **No code splitting**: the service worker drops old files on update, so an app left open could ask for a chunk that no longer exists.

@@ -41,7 +41,11 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
   // Only when first marking a savings withdrawal: un-marking later doesn't remove the cash side (delete it by hand).
   const canIntoCash = !credit && !txn.is_transfer && accounts.find((a) => a.id === Number(accountId))?.type === "savings" && !!cash;
 
+  const running = useRef(false); // taps can outrun the disabled button
+
   async function run(action: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -50,6 +54,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
     } catch {
       setError("Couldn't save. Check your connection and try again.");
       setBusy(false);
+      running.current = false;
     }
   }
 
@@ -67,9 +72,10 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         is_split: split && !transfer,
         is_transfer: transfer,
       };
+      // Cash side first: if it fails, nothing has changed yet.
+      if (transfer && intoCash && canIntoCash) await markTransfer({ ...txn, ...patch }, cash!.id);
       await updateTxn(txn.id, patch);
       if (txn.is_split && !patch.is_split) await saveSplit(txn.id, []);
-      if (transfer && intoCash && canIntoCash) await markTransfer({ ...txn, ...patch }, cash!.id);
     });
 
   return (

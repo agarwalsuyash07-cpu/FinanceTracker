@@ -16,11 +16,12 @@ function typed(s: string) {
 }
 
 // Full-screen from Inbox "+ Cash". Three taps: amount, "Choose category", a ticket (which saves).
-export function AddCash({ categories, cash, notify, onClose }: {
+export function AddCash({ categories, cash, notify, onClose, onSaved }: {
   categories: Category[];
   cash?: Account;
   notify: (m: string) => void;
   onClose: () => void;
+  onSaved: () => void;
 }) {
   const [amount, setAmount] = useState("");
   const [step, setStep] = useState<"amount" | "category">("amount");
@@ -37,7 +38,7 @@ export function AddCash({ categories, cash, notify, onClose }: {
     try {
       await addCash(paise, categoryId, note.trim() || null, split || isLent(categories.find((c) => c.id === categoryId)), cash.id);
       notify(`Saved ${formatINR(paise)} to ${categories.find((c) => c.id === categoryId)?.name}`);
-      onClose();
+      onSaved();
     } catch {
       setError("Couldn't save. Check your connection and tap the category again.");
       setSaving(null);
@@ -52,7 +53,7 @@ export function AddCash({ categories, cash, notify, onClose }: {
   );
 
   return (
-    <section className="fixed inset-0 z-30 flex flex-col bg-satchel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+    <section data-overlay className="fixed inset-0 z-30 flex flex-col bg-satchel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       {step === "category" ? (
         <>
           {back(<span className="font-num text-[24px] font-bold text-paper">{formatINR(paise!)}</span>, () => setStep("amount"))}

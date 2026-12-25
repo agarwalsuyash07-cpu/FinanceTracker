@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetView, dayAllowance, dayRecap, nextDue, type Sub, subsPerMonth } from "./budget";
+import { budgetView, dayAllowance, dayRecap, limitsFor, nextDue, type Sub, subsPerMonth } from "./budget";
 import type { Txn } from "./db";
 import { spentOf } from "./inbox";
 
@@ -219,5 +219,16 @@ describe("subscriptions", () => {
     const dueNow = sub("Yearly", 79900, "2025-12-20", { cycle: "yearly" });
     expect(budgetView({ ...base, subs: [dueNow] }).upcomingSubs.map((s) => s.next_due)).toEqual(["2026-12-20"]);
     expect(budgetView({ ...base, subs: [notability] }).upcomingSubs).toEqual([]);
+  });
+});
+
+describe("limitsFor", () => {
+  const rows = [{ category_id: 1, limit_paise: 100, month: "2026-12-01" }, { category_id: 2, limit_paise: 200, month: "2026-11-01" }];
+  it("takes only the limits of the plan own month", () => {
+    expect(limitsFor(rows, "2026-12-01")).toEqual(new Map([[1, 100]]));
+  });
+  it("stays empty for a plan with no limits, or no plan", () => {
+    expect(limitsFor(rows, "2027-01-01")).toEqual(new Map());
+    expect(limitsFor(rows, undefined)).toEqual(new Map());
   });
 });

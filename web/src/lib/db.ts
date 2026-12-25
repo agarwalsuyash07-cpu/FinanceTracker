@@ -1,7 +1,8 @@
-import type { Sub } from "./budget";
+import { type LimitRow, limitsFor, type Sub } from "./budget";
 import { istDayKey, monthRange } from "./dates";
 import { TRACK_FROM } from "./inbox";
 import type { Owed } from "./owed";
+import type { Past } from "./suggest";
 import { supabase } from "./supabase";
 
 export type Category = { id: number; name: string; emoji: string | null; sort: number; kind: "spend" | "income"; offsets_spent: boolean };
@@ -52,20 +53,35 @@ export async function loadInbox(now = new Date()): Promise<Txn[]> {
   );
 }
 
-// "Always" saves a payee rule and sorts every other pending payment from that payee.
+// Cash rows whose payment then failed to save as a transfer, and that couldn't be taken back either.
+// Whatever the payment is saved as next clears them first, or cash in hand would stay too high.
+const strayCash = new Set<number>();
+async function dropStrayCash(txnId: number) {
+  if (!strayCash.has(txnId)) return;
+  must(await supabase.from("transactions").delete().eq("upi_ref", `cash:${txnId}`));
+  strayCash.delete(txnId);
+}
+
+// "Always" saves a payee rule and sorts every other pending payment from that payee, in the same direction.
+// The tapped payment is written last, so a failure anywhere leaves it in the Inbox.
 export async function confirmTxn(t: Txn, categoryId: number, opts: { note: string | null; split: boolean; always: boolean }) {
+  await dropStrayCash(t.id);
+  if (opts.always && t.payee) {
+    must(
+      await supabase.from("payee_rules")
+        .upsert({ match_text: t.payee, category_id: categoryId, direction: t.direction }, { onConflict: "match_text,direction" }),
+    );
+    must(
+      await supabase.from("transactions").update({ category_id: categoryId, status: "confirmed" })
+        .eq("status", "pending").eq("payee", t.payee).eq("direction", t.direction)
+        .gte("occurred_at", istStart(TRACK_FROM)).neq("id", t.id),
+    );
+  }
   must(
     await supabase.from("transactions")
       .update({ category_id: categoryId, status: "confirmed", note: opts.note, is_split: opts.split })
       .eq("id", t.id),
   );
-  if (opts.always && t.payee) {
-    must(await supabase.from("payee_rules").upsert({ match_text: t.payee, category_id: categoryId }, { onConflict: "match_text" }));
-    must(
-      await supabase.from("transactions").update({ category_id: categoryId, status: "confirmed" })
-        .eq("status", "pending").eq("payee", t.payee),
-    );
-  }
 }
 
 export async function addCash(amountPaise: number, categoryId: number, note: string | null, split: boolean, cashAccountId: number) {
@@ -85,15 +101,27 @@ export async function addCash(amountPaise: number, categoryId: number, note: str
 }
 
 // Marks a payment as money moving between my own accounts; a savings withdrawal into cash also adds the cash side.
+// Cash side first, so a failure leaves the payment to retry; its upi_ref is unique, so a retry can't add it twice.
 export async function markTransfer(t: Txn, cashAccountId: number | null) {
-  must(await supabase.from("transactions").update({ is_transfer: true, status: "confirmed", category_id: null, is_split: false }).eq("id", t.id));
-  if (cashAccountId === null) return;
-  must(
-    await supabase.from("transactions").insert({
-      account_id: cashAccountId, direction: "credit", amount_paise: t.amount_paise, occurred_at: t.occurred_at,
-      note: "From savings", is_transfer: true, status: "confirmed", source: "manual",
-    }),
-  );
+  if (cashAccountId === null) await dropStrayCash(t.id);
+  else {
+    must(
+      await supabase.from("transactions").upsert({
+        upi_ref: `cash:${t.id}`, account_id: cashAccountId, direction: "credit", amount_paise: t.amount_paise,
+        occurred_at: t.occurred_at, note: "From savings", is_transfer: true, status: "confirmed", source: "manual",
+      }, { onConflict: "upi_ref" }),
+    );
+  }
+  try {
+    must(await supabase.from("transactions").update({ is_transfer: true, status: "confirmed", category_id: null, is_split: false }).eq("id", t.id));
+    strayCash.delete(t.id);
+  } catch (e) {
+    if (cashAccountId !== null) {
+      strayCash.add(t.id);
+      await dropStrayCash(t.id).catch(() => {}); // still offline: left for the next save
+    }
+    throw e;
+  }
 }
 
 // Search spans all months; otherwise the list is one IST month.
@@ -110,7 +138,17 @@ export async function loadTxns(f: { month: string; categoryId: number | null; ac
   return must(await qb.limit(1000));
 }
 
+// What past payees were filed as, newest first, for the "Last time" hint.
+export async function loadHistory(): Promise<Past[]> {
+  return must(
+    await supabase.from("transactions").select("payee,direction,category_id")
+      .eq("status", "confirmed").not("category_id", "is", null).not("payee", "is", null)
+      .order("occurred_at", { ascending: false }).limit(500),
+  );
+}
+
 export async function updateTxn(id: number, patch: TxnPatch) {
+  await dropStrayCash(id);
   must(await supabase.from("transactions").update(patch).eq("id", id));
 }
 
@@ -156,6 +194,11 @@ export async function settleOwed(ids: number[]) {
   must(await supabase.from("owed").update({ settled_at: new Date().toISOString() }).in("id", ids));
 }
 
+// Undoes a payback; the debt is open again. Paid-back debts already count against the payment, so this can't over-assign it.
+export async function reopenDebt(id: number) {
+  must(await supabase.from("owed").update({ settled_at: null, settled_txn_id: null }).eq("id", id));
+}
+
 // Part or all of one debt; a part splits the row in the DB.
 export async function settleDebt(id: number, amountPaise: number) {
   must(await supabase.rpc("settle_debt", { p_id: id, p_amount: amountPaise }));
@@ -171,20 +214,17 @@ const monthTxns = async (ym: string) => {
 
 // The plan in force for a month = the latest month_budgets row on or before it, with that same month's category limits.
 export async function loadBudget(ym: string): Promise<Budget> {
-  const [plan, txns, subs] = await Promise.all([
+  // Limits are fetched for every month up to this one, so they needn't wait for the plan; limitsFor picks its month.
+  const [plan, allLimits, txns, subs] = await Promise.all([
     supabase.from("month_budgets").select("month,total_paise").lte("month", `${ym}-01`).order("month", { ascending: false }).limit(1),
+    supabase.from("budgets").select("category_id,limit_paise,month").lte("month", `${ym}-01`).order("month", { ascending: false }),
     monthTxns(ym),
     supabase.from("subscriptions").select(SUB_COLS).order("merchant"),
   ]);
   const row = must<{ month: string; total_paise: number }[]>(plan)[0];
-  const limits = row
-    ? must<{ category_id: number; limit_paise: number }[]>(
-      await supabase.from("budgets").select("category_id,limit_paise").eq("month", row.month),
-    )
-    : [];
   return {
     total: row?.total_paise ?? null,
-    limits: new Map(limits.map((l) => [l.category_id, l.limit_paise])),
+    limits: limitsFor(must<LimitRow[]>(allLimits), row?.month),
     txns,
     subs: must<Sub[]>(subs),
   };
@@ -202,23 +242,37 @@ export async function deleteSub(id: number) {
   must(await supabase.from("subscriptions").delete().eq("id", id));
 }
 
+// Rows are only removed by the last request, so a failure part way loses no limits, and saving again finishes the job.
+// Limits go first: in a month still carrying the last plan over, they don't show until the month's own row exists.
 export async function saveBudget(ym: string, total: number, limits: Map<number, number>) {
   const month = `${ym}-01`;
-  must(await supabase.from("month_budgets").upsert({ month, total_paise: total }));
-  must(await supabase.from("budgets").delete().eq("month", month));
   if (limits.size) {
-    must(await supabase.from("budgets").insert([...limits].map(([category_id, limit_paise]) => ({ category_id, month, limit_paise }))));
+    must(await supabase.from("budgets").upsert([...limits].map(([category_id, limit_paise]) => ({ category_id, month, limit_paise }))));
   }
+  must(await supabase.from("month_budgets").upsert({ month, total_paise: total }));
+  const stale = supabase.from("budgets").delete().eq("month", month);
+  must(await (limits.size ? stale.not("category_id", "in", `(${[...limits.keys()]})`) : stale));
+}
+
+export type RawEmail = { id: number; received_at: string; subject: string | null; body: string };
+
+// Bank emails that never became a payment, newest first.
+export async function loadUnreadable(): Promise<RawEmail[]> {
+  return must(
+    await supabase.from("raw_emails").select("id,received_at,subject,body")
+      .in("parse_status", ["unparsed", "error"]).order("received_at", { ascending: false }),
+  );
 }
 
 export type Anchor = { account_id: number; as_of: string; balance_paise: number };
 
 // Latest anchor per account, plus those accounts' transactions since the oldest of them.
-export async function loadBalances(accountIds: number[]): Promise<{ anchors: Anchor[]; txns: Txn[] }> {
+// Only the bank and cash accounts get anchors, so this needn't wait for the account list.
+export async function loadBalances(): Promise<{ anchors: Anchor[]; txns: Txn[] }> {
   const all = must<Anchor[]>(
-    await supabase.from("account_balances").select("account_id,as_of,balance_paise").in("account_id", accountIds).order("as_of", { ascending: false }),
+    await supabase.from("account_balances").select("account_id,as_of,balance_paise").order("as_of", { ascending: false }),
   );
-  const anchors = accountIds.flatMap((id) => all.find((a) => a.account_id === id) ?? []);
+  const anchors = all.filter((a, i) => all.findIndex((x) => x.account_id === a.account_id) === i);
   if (!anchors.length) return { anchors, txns: [] };
   const from = new Date(Math.min(...anchors.map((a) => Date.parse(a.as_of)))).toISOString();
   const txns = must<Txn[]>(await supabase.from("transactions").select(COLS).in("account_id", anchors.map((a) => a.account_id)).gt("occurred_at", from));

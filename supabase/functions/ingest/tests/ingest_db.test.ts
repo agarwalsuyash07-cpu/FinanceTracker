@@ -137,9 +137,9 @@ Deno.test("emails before 2026-11-01 IST are ignored", async () => {
 
 Deno.test("payee rule (case-insensitive contains, longest wins) categorizes and confirms", async () => {
   const { db, send, rows } = await setup();
-  await db.exec(`insert into public.payee_rules (match_text, category_id)
-    select 'rhema', id from public.categories where name = 'Other'
-    union all select 'Rhema Transport', id from public.categories where name = 'Transport'`);
+  await db.exec(`insert into public.payee_rules (match_text, category_id, direction)
+    select 'rhema', id, 'debit' from public.categories where name = 'Other'
+    union all select 'Rhema Transport', id, 'debit' from public.categories where name = 'Transport'`);
   await send(email("t1_upi_debit.txt"));
   const t = await rows("select t.status, c.name from public.transactions t join public.categories c on c.id = t.category_id");
   assertEquals(t, [{ status: "confirmed", name: "Transport" }]);
