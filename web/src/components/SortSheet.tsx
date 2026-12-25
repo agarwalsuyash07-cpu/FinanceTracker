@@ -47,7 +47,9 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
   useEffect(() => {
     if (queue.length === 0) ref.current?.close();
   }, [queue]);
-  useEffect(() => ref.current?.scrollTo(0, 0), [t?.id]); // a short screen may have scrolled to reach a ticket
+  useEffect(() => {
+    ref.current?.scrollTo(0, 0); // a short screen may have scrolled to reach a ticket
+  }, [t?.id]);
   useEffect(
     () =>
       takeFailures((lost, rows) => {
