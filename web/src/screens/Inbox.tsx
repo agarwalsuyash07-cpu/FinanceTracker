@@ -24,7 +24,7 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
   onCount: (n: number) => void;
   onAddCash: () => void;
   onOpenBudget: () => void;
-  notify: (m: string) => void;
+  notify: (m: string, unsaved?: number[]) => void;
 }) {
   const ready = categories.length > 0;
   // oxlint-disable-next-line react/purity -- read fresh on every render, so "today" moves on after a resume

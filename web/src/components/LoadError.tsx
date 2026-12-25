@@ -15,7 +15,7 @@ async function retry() {
 export function LoadError({ children, className = "pt-4" }: { children: React.ReactNode; className?: string }) {
   const [busy, setBusy] = useState(false);
   return (
-    <div className={`px-4 ${className}`}>
+    <div data-load-error className={`px-4 ${className}`}>
       <p role="alert" className="text-[15px] text-alert">{children}</p>
       <button
         type="button"
