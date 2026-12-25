@@ -10,7 +10,11 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "apple-touch-icon-180x180.png"],
-      workbox: { importScripts: ["push-sw.js"] },
+      workbox: {
+        importScripts: ["push-sw.js"],
+        // Replaces the plugin's default. "-latin-" also matches latin-ext (₹), not cyrillic or greek.
+        globPatterns: ["**/*.{js,css,html}", "**/*-latin-*.woff2"],
+      },
       manifest: {
         name: "Finance Tracker",
         short_name: "Finance",

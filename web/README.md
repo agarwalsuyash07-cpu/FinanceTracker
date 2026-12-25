@@ -61,6 +61,7 @@ Backend changes (migrations, the `ingest` Edge Function) deploy separately; see 
 ```
 web/
 ├─ index.html              iOS PWA meta (standalone, black-translucent status bar, theme #1A1512)
+├─ vercel.json             Long-lived immutable caching for the hashed files under /assets/
 ├─ vite.config.ts          React + Tailwind + VitePWA (manifest, Workbox generateSW, imports push-sw.js)
 ├─ vite.demo.config.ts     Dev-only: aliases lib/supabase → demo/fake-supabase.ts
 ├─ pwa-assets.config.ts    Icon generation from public/logo.svg
@@ -148,7 +149,7 @@ All are owner-only via RLS (`is_owner()`); `anon` has no grants. Schema: `../sup
 
 ## PWA and push
 
-- `vite-plugin-pwa` generates `dist/sw.js` (Workbox precache, about 515 KiB) and `manifest.webmanifest` from `vite.config.ts`.
+- `vite-plugin-pwa` generates `dist/sw.js` (Workbox precache, about 660 KiB, including the latin and latin-ext fonts) and `manifest.webmanifest` from `vite.config.ts`.
 - `public/push-sw.js` is pulled into that worker via `workbox.importScripts`. iOS requires every push to show a notification.
 - The push itself is sent by the `ingest` Edge Function, triggered by the first Apps Script run after 22:00 IST.
 - On iOS, push works only in the home-screen app, and permission can only be requested from a tap (`enablePush`).
