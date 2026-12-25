@@ -156,6 +156,11 @@ export async function settleOwed(ids: number[]) {
   must(await supabase.from("owed").update({ settled_at: new Date().toISOString() }).in("id", ids));
 }
 
+// Undoes a payback; the debt is open again. Paid-back debts already count against the payment, so this can't over-assign it.
+export async function reopenDebt(id: number) {
+  must(await supabase.from("owed").update({ settled_at: null, settled_txn_id: null }).eq("id", id));
+}
+
 // Part or all of one debt; a part splits the row in the DB.
 export async function settleDebt(id: number, amountPaise: number) {
   must(await supabase.rpc("settle_debt", { p_id: id, p_amount: amountPaise }));

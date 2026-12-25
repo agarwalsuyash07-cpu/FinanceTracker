@@ -6,7 +6,7 @@ import { PaybackSheet } from "../components/PaybackSheet";
 import { TxnRow } from "../components/TxnRow";
 import { useCached } from "../lib/cache";
 import { dayLabel, istDayKey } from "../lib/dates";
-import { type Account, type Category, loadOwedData, settleOwed, type Txn } from "../lib/db";
+import { type Account, type Category, loadOwedData, reopenDebt, settleOwed, type Txn } from "../lib/db";
 import { formatINR, signedINR } from "../lib/money";
 import { debtLabel, lentOn, type Owed as OwedRow, openByPerson } from "../lib/owed";
 import { isLent } from "../lib/tickets";
@@ -39,7 +39,20 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
     try {
       await settleOwed(items.map((o) => o.id));
       notify(`Marked ${formatINR(items.reduce((s, o) => s + o.amount_paise, 0))} from ${who} as paid back`);
-      reload();
+      await reload(); // stay disabled until the rows have moved
+    } catch {
+      notify("Couldn't save. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reopen(o: OwedRow) {
+    setBusy(true);
+    try {
+      await reopenDebt(o.id);
+      notify(`Reopened ${formatINR(o.amount_paise)} from ${o.person}`);
+      await reload();
     } catch {
       notify("Couldn't save. Check your connection and try again.");
     } finally {
@@ -145,6 +158,9 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
                     <span className="block text-[13px] text-dim">lent {dayLabel(when(o))} · paid {dayLabel(istDayKey(o.settled_at!))}</span>
                   </span>
                   <span className="font-num font-bold text-dim">{formatINR(o.amount_paise)}</span>
+                  <button type="button" disabled={busy} onClick={() => reopen(o)} className="min-h-11 rounded-full border border-seam px-3 text-[13px] font-semibold disabled:opacity-40">
+                    Reopen
+                  </button>
                 </li>
               ))}
             </ul>
