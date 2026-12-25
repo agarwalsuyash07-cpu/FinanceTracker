@@ -141,10 +141,7 @@ function Shell() {
           cash={accounts.find((a) => a.type === "cash")}
           notify={notify}
           onClose={() => setAdding(false)}
-          onSaved={() => {
-            setAdding(false);
-            refreshShown();
-          }}
+          onSaved={refreshShown}
         />
       )}
 
