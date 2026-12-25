@@ -14,6 +14,8 @@ const PUNCH_MS = 320;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const named = (t: Txn) => `${t.payee ?? "Cash"} ${signedINR(t.amount_paise, tone(t))}`;
+// The toast sits over a sheet's title, so a long bank name mustn't push it down onto the fields.
+const clip = (s: string | null) => (s && s.length > 20 ? `${s.slice(0, 20).trimEnd()}…` : s);
 
 // End-of-day sorting: one paper stub at a time; a category tap punches it and the next rises.
 // The save carries on behind; if it fails, the payment comes back.
@@ -100,7 +102,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
     result.then(async (ok) => {
       if (ok) return;
       await punched; // so the payment has left the queue before it comes back
-      if (!handBack(tapped, rows)) notify(`Couldn't save ${named(tapped)}. Sort it again from the Inbox.`, rows.map((r) => r.id));
+      if (!handBack(tapped, rows)) notify(`Couldn't save ${named({ ...tapped, payee: clip(tapped.payee) })}. Sort it again from the Inbox.`, rows.map((r) => r.id));
     });
     await punched;
     setQueue((q) => q.filter((x) => !rows.some((r) => r.id === x.id)));
