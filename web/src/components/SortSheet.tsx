@@ -66,7 +66,8 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
   const toneNow = tone(t);
   const cash = accounts.find((a) => a.type === "cash");
 
-  const lastId = lastCategory([...justSorted, ...(history ?? [])], t, grid.map((c) => c.id));
+  const past = [...justSorted.filter((s) => s.id !== t.id), ...(history ?? [])]; // this tap's own pick isn't "last time"
+  const lastId = lastCategory(past, t, grid.map((c) => c.id));
   const lost = failed.filter((f) => queue.some((x) => x.id === f.id));
 
   function reset() {
