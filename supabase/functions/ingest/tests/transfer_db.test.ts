@@ -80,6 +80,27 @@ Deno.test("mark_transfer: the owner can under RLS, a stranger changes nothing", 
   assertEquals(await cashRows(), [cashRow(200000)]);
 });
 
+Deno.test("a payment that stops being a transfer, or is deleted, takes only its own cash side with it", async () => {
+  const { db, id, mark, payment, cashRows } = await setup();
+  const other = (await db.query<{ id: number }>(
+    `insert into public.transactions (account_id, direction, amount_paise, occurred_at, source) values (${SAVINGS}, 'debit', 500, now(), 'email') returning id`,
+  )).rows[0].id;
+  await db.query("select public.mark_transfer($1, $2)", [other, CASH]);
+  const left = async () => (await db.query<{ n: number }>(`select count(*)::int as n from public.transactions where upi_ref = 'cash:${other}'`)).rows[0].n;
+
+  await mark(CASH);
+  await asUser(db, OWNER, () => db.query(`update public.transactions set note = 'x', is_transfer = true where id = ${id}`));
+  assertEquals(await cashRows(), [cashRow(200000)]); // an ordinary edit keeps it
+  await asUser(db, OWNER, () => db.query(`update public.transactions set is_transfer = false, category_id = 1 where id = ${id}`));
+  assertEquals(await cashRows(), []);
+  assertEquals(await payment(), { ...MARKED, cat: 1, is_transfer: false });
+
+  await mark(CASH);
+  await asUser(db, OWNER, () => db.query(`delete from public.transactions where id = ${id}`));
+  assertEquals(await cashRows(), []);
+  assertEquals(await left(), 1);
+});
+
 Deno.test("anon cannot execute mark_transfer, set_split or settle_debt; the signed-in owner can", async () => {
   const { db } = await setup();
   for (const fn of ["mark_transfer(bigint,bigint)", "set_split(bigint,jsonb)", "settle_debt(bigint,bigint)"]) {

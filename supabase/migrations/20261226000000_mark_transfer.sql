@@ -30,3 +30,16 @@ end $$;
 
 revoke execute on function public.mark_transfer(bigint, bigint) from public, anon;
 grant execute on function public.mark_transfer(bigint, bigint) to authenticated, service_role;
+
+-- The cash side goes when its payment stops being a transfer or is deleted, in the same transaction.
+create or replace function public.tg_drop_cash_side() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  delete from public.transactions where upi_ref = 'cash:' || old.id;
+  return null;
+end $$;
+revoke execute on function public.tg_drop_cash_side() from public, anon, authenticated;
+create trigger unmarked_transfer after update of is_transfer on public.transactions
+for each row when (old.is_transfer and not new.is_transfer) execute function public.tg_drop_cash_side();
+create trigger deleted_transfer after delete on public.transactions
+for each row when (old.is_transfer) execute function public.tg_drop_cash_side();

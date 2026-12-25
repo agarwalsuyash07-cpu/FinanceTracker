@@ -128,6 +128,12 @@ const orTest = (expr: string) => {
   return (r: Row) => parts.some((p) => p.test(r[p.col], p.x));
 };
 
+// Same as the DB triggers: un-marking or deleting a transfer takes its cash side with it.
+const dropCashSides = (gone: Row[]) => {
+  const refs = gone.filter((r) => r.is_transfer).map((r) => `cash:${r.id}`);
+  tables.transactions = tables.transactions.filter((r) => !refs.includes(r.upi_ref as string));
+};
+
 function query(table: string) {
   const tests: ((r: Row) => boolean)[] = [];
   const sorts: { k: string; asc: boolean }[] = [];
@@ -164,8 +170,16 @@ function query(table: string) {
           else insertRow(table, r);
         }
       }),
-    update: (patch: Row) => mutate("update", (hits) => hits.forEach((r) => Object.assign(r, patch))),
-    delete: () => mutate("delete", (hits) => void (tables[table] = tables[table].filter((r) => !hits.includes(r)))),
+    update: (patch: Row) =>
+      mutate("update", (hits) => {
+        if (table === "transactions" && patch.is_transfer === false) dropCashSides(hits);
+        hits.forEach((r) => Object.assign(r, patch));
+      }),
+    delete: () =>
+      mutate("delete", (hits) => {
+        tables[table] = tables[table].filter((r) => !hits.includes(r));
+        if (table === "transactions") dropCashSides(hits);
+      }),
     or: (expr: string) => where(orTest(expr)),
     in: (k: string, v: unknown[]) => where((r) => v.includes(r[k])),
     eq: (k: string, v: unknown) => where((r) => r[k] === v),

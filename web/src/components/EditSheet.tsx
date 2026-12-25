@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fromIstInput, toIstInput } from "../lib/dates";
-import { type Account, type Category, deleteTxn, dropCash, markTransfer, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
+import { type Account, type Category, deleteTxn, markTransfer, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { accountLabel, isLent } from "../lib/tickets";
 import { DeleteButton } from "./DeleteButton";
@@ -70,13 +70,11 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         note: note.trim() || null,
       };
       const isSplit = split && !transfer;
-      if (transfer && intoCash && canIntoCash) {
-        // The edits go first, not yet as a transfer; the DB then marks it and adds the cash side in one go.
+      if (transfer && !txn.is_transfer) {
+        // The edits go first, not yet as a transfer; the DB then marks it, with any cash side, in one go.
         await updateTxn(txn.id, fields);
-        await markTransfer(txn, cash!.id);
+        await markTransfer(txn, intoCash && canIntoCash ? cash!.id : null);
       } else {
-        // No longer a withdrawal, or one whose reply was lost.
-        if (!transfer || !txn.is_transfer) await dropCash(txn.id);
         await updateTxn(txn.id, {
           ...fields,
           category_id: transfer ? null : Number(categoryId),
