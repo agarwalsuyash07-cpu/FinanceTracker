@@ -41,6 +41,7 @@ export function BudgetSheet({ month, categories, total, limits, onClose, onSaved
     setError(null);
     try {
       await saveBudget(month, totalP!, new Map(parsed.filter(([, p]) => p !== null) as [number, number][]));
+      ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
       onSaved();
     } catch {
       setError("Couldn't save. Check your connection and try again.");
