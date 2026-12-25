@@ -61,21 +61,28 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
   // Un-splitting (or making it a transfer) clears open debts.
   const save = () =>
     run(async () => {
-      const patch = {
+      const fields = {
         amount_paise: amountP!,
         payee: payee.trim() || null,
-        category_id: transfer ? null : Number(categoryId),
-        status: "confirmed" as const,
         account_id: Number(accountId),
         occurred_at: fromIstInput(when),
         note: note.trim() || null,
-        is_split: split && !transfer,
-        is_transfer: transfer,
       };
-      // Cash side first: if it fails, nothing has changed yet.
-      if (transfer && intoCash && canIntoCash) await markTransfer({ ...txn, ...patch }, cash!.id);
-      await updateTxn(txn.id, patch);
-      if (txn.is_split && !patch.is_split) await saveSplit(txn.id, []);
+      const isSplit = split && !transfer;
+      if (transfer && intoCash && canIntoCash) {
+        // The edits go first, not yet as a transfer; the DB then marks it and adds the cash side in one go.
+        await updateTxn(txn.id, fields);
+        await markTransfer(txn, cash!.id);
+      } else {
+        await updateTxn(txn.id, {
+          ...fields,
+          category_id: transfer ? null : Number(categoryId),
+          status: "confirmed",
+          is_split: isSplit,
+          is_transfer: transfer,
+        });
+      }
+      if (txn.is_split && !isSplit) await saveSplit(txn.id, []);
     });
 
   return (
