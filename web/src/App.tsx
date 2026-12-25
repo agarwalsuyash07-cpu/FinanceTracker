@@ -26,25 +26,20 @@ export default function App() {
   }, []);
   // A network failure says nothing about the session, so carry on with what's saved.
   const unknown = useCallback(() => setAuth((a) => (a === "in" || peekCached("refs") ? "in" : "unreachable")), []);
-  const check = useCallback(
-    () =>
-      supabase.auth.getSession().then(({ data, error }) => {
-        if (data.session) setAuth("in");
-        else if (isAuthRetryableFetchError(error)) unknown();
-        else signedOut();
-      }, unknown),
-    [signedOut, unknown],
-  );
 
   useEffect(() => {
-    check();
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (data.session) setAuth("in");
+      else if (isAuthRetryableFetchError(error)) unknown();
+      else signedOut();
+    }, unknown);
     // INITIAL_SESSION also arrives with null when the refresh fails offline, so only SIGNED_OUT counts as signed out.
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       if (s) setAuth("in");
       else if (event === "SIGNED_OUT") signedOut();
     });
     return () => data.subscription.unsubscribe();
-  }, [check, signedOut]);
+  }, [signedOut, unknown]);
 
   if (auth === "in") return <Shell />;
   if (auth === "out") return <Login />;
@@ -52,7 +47,8 @@ export default function App() {
   return (
     <div className="pt-16">
       <p role="alert" className="px-4 text-[16px] text-alert">Couldn't reach the server. Check your connection.</p>
-      <button type="button" onClick={() => { setAuth("loading"); check(); }} className="min-h-11 px-4 font-semibold text-paper underline underline-offset-4">
+      {/* A reload, because auth-js answers from a cached failure for a minute after a failed refresh. */}
+      <button type="button" onClick={() => location.reload()} className="min-h-11 px-4 font-semibold text-paper underline underline-offset-4">
         Retry
       </button>
     </div>

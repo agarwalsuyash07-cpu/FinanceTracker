@@ -35,5 +35,6 @@ export async function enablePush(): Promise<boolean> {
   if ((await Notification.requestPermission()) !== "granted") return false;
   const reg = await navigator.serviceWorker.ready;
   await save(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(VAPID_PUBLIC) }));
+  saved = true;
   return true;
 }
