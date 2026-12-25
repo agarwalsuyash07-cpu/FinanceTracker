@@ -1,60 +1,54 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SpentAmount } from "../components/Amount";
 import { BalanceSheet } from "../components/BalanceSheet";
 import { BudgetLine } from "../components/BudgetLine";
 import { EditSheet } from "../components/EditSheet";
 import { PlusIcon } from "../components/Icons";
+import { LoadError } from "../components/LoadError";
 import { ReminderPrompt } from "../components/ReminderPrompt";
 import { SortSheet } from "../components/SortSheet";
 import { TodayCard, YesterdayRecap } from "../components/TodayCard";
 import { TxnRow } from "../components/TxnRow";
 import { dayAllowance, dayRecap } from "../lib/budget";
+import { useCached } from "../lib/cache";
 import { currentMonth, dayLabel, istDayKey, shortDate } from "../lib/dates";
-import { type Account, type Anchor, type Budget, type Category, loadBalances, loadBudget, loadInbox, type Txn } from "../lib/db";
+import { type Account, type Category, loadBalances, loadBudget, loadInbox, type Txn } from "../lib/db";
 import { inboxView, incomeIds, liveBalance, TRACK_FROM } from "../lib/inbox";
 import { formatINR, signedINR } from "../lib/money";
 
 // Today's ledger (IST), with unsorted leftovers from earlier tracked days pinned on top.
-export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }: {
-  categories: Category[];
-  accounts: Account[];
+export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOpenBudget }: {
+  categories?: Category[]; // both missing until refs arrive; nothing is worked out from them before that
+  accounts?: Account[];
   onCount: (n: number) => void;
   onAddCash: () => void;
   onOpenBudget: () => void;
 }) {
-  const [txns, setTxns] = useState<Txn[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const ready = categories.length > 0;
+  // oxlint-disable-next-line react/purity -- read fresh on every render, so "today" moves on after a resume
+  const now = new Date();
+  const month = currentMonth(now);
+  const prevDayMonth = istDayKey(new Date(now.getTime() - 86_400_000).toISOString()).slice(0, 7);
+  // On the 1st, also last month's plan for yesterday's recap (only once tracking had begun).
+  const prevMonth = prevDayMonth !== month && prevDayMonth >= TRACK_FROM.slice(0, 7) ? prevDayMonth : null;
+  const inbox = useCached("inbox", () => loadInbox(), { persist: true });
+  const budget = useCached(`budget:${month}`, () => loadBudget(month), { persist: true });
+  const prevBudget = useCached(prevMonth && `budget:${prevMonth}`, () => loadBudget(prevMonth!));
+  const accountBalances = useCached("balances", loadBalances, { persist: true });
   const [sorting, setSorting] = useState<Txn[] | null>(null);
   const [editing, setEditing] = useState<Txn | null>(null);
-  // This month's plan; on the 1st also last month's, for yesterday's recap (only once tracking had begun).
-  const [plan, setPlan] = useState<{ month: Budget; prev: Budget | null } | null>(null);
-  const [planError, setPlanError] = useState(false);
-  const [balances, setBalances] = useState<{ anchors: Anchor[]; txns: Txn[] } | null>(null);
   const [settingBalance, setSettingBalance] = useState<"bank" | "cash" | null>(null);
   const bank = accounts.find((a) => a.type === "savings");
   const cash = accounts.find((a) => a.type === "cash");
   const income = useMemo(() => incomeIds(categories), [categories]);
+  const plan = budget.data;
+  const balances = accountBalances.data;
 
-  const reload = useCallback(() => {
-    loadInbox()
-      .then((r) => {
-        setTxns(r);
-        setError(null);
-      })
-      .catch(() => setError("Couldn't load today. Check your connection and reopen the app."));
-    const month = currentMonth();
-    const prevMonth = istDayKey(new Date(Date.now() - 86_400_000).toISOString()).slice(0, 7);
-    Promise.all([loadBudget(month), prevMonth !== month && prevMonth >= TRACK_FROM.slice(0, 7) ? loadBudget(prevMonth) : null])
-      .then(([m, prev]) => {
-        setPlan({ month: m, prev });
-        setPlanError(false);
-      })
-      .catch(() => setPlanError(true));
-    loadBalances([bank, cash].flatMap((a) => (a ? [a.id] : []))).then(setBalances).catch(() => setBalances(null));
-  }, [bank, cash]);
-  useEffect(reload, [reload]);
+  const reload = () => {
+    for (const q of [inbox, budget, prevBudget, accountBalances]) q.reload();
+  };
 
-  const view = txns ? inboxView(txns, income) : null;
+  const view = inbox.data && ready ? inboxView(inbox.data, income, now) : null;
   const anchorOf = (a?: Account) => balances?.anchors.find((x) => x.account_id === a?.id) ?? null;
   const balanceOf = (a?: Account) => (balances ? liveBalance(anchorOf(a), balances.txns) : null);
   const count = view?.queue.length;
@@ -62,8 +56,14 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
     if (count !== undefined) onCount(count);
   }, [count, onCount]);
 
+  const failed = [inbox, budget, prevBudget, accountBalances].some((q) => q.error);
+  const problem = !view
+    ? inbox.error ? "Couldn't load today. Check your connection." : null
+    : !failed ? null
+    : !plan && budget.error ? "Couldn't load today's budget. Check your connection."
+    : "Couldn't refresh. What's shown may be out of date.";
   const yesterday = view ? istDayKey(new Date(Date.parse(`${view.today}T00:00:00+05:30`) - 86_400_000).toISOString()) : "";
-  const yPlan = plan && (yesterday.slice(0, 7) === view?.today.slice(0, 7) ? plan.month : plan.prev);
+  const yPlan = yesterday.slice(0, 7) === month ? plan : prevBudget.data;
   const cat = (id: number | null) => categories.find((c) => c.id === id);
   const acct = (id: number) => accounts.find((a) => a.id === id);
   const open = (t: Txn) => (t.status === "pending" ? setSorting([t, ...view!.queue.filter((q) => q !== t)]) : setEditing(t));
@@ -80,14 +80,14 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
           Inbox
           {view && view.queue.length > 0 && <span className="font-num text-[22px] font-semibold text-dim">{view.queue.length} to sort</span>}
         </h1>
-        <button type="button" onClick={onAddCash} className="flex min-h-11 items-center gap-1 rounded-full border border-seam pl-2 pr-3 text-[15px] font-semibold">
+        <button type="button" onClick={onAddCash} disabled={!ready} className="flex min-h-11 items-center gap-1 rounded-full border border-seam pl-2 pr-3 text-[15px] font-semibold">
           <PlusIcon />
           Cash
         </button>
       </header>
 
-      {error && <p role="alert" className="px-4 pt-4 text-[16px] text-alert">{error}</p>}
-      {!view && !error && <div aria-busy className="mx-4 mt-4 h-24 rounded-xl bg-rack" />}
+      {problem && <LoadError>{problem}</LoadError>}
+      {!view && !problem && <div aria-busy className="mx-4 mt-4 h-24 rounded-xl bg-rack" />}
 
       {view && (
         <>
@@ -124,10 +124,9 @@ export function Inbox({ categories, accounts, onCount, onAddCash, onOpenBudget }
               })}
             </div>
           )}
-          {planError && <p role="alert" className="mx-4 mt-3 text-[15px] text-alert">Couldn't load today's budget. Check your connection.</p>}
-          {!plan && !planError && <div aria-busy className="mx-4 mt-4 h-[72px] rounded-xl bg-rack" />}
-          {plan && <TodayCard a={dayAllowance({ day: view.today, txns: plan.month.txns, total: plan.month.total, income, subs: plan.month.subs })} onSetBudget={onOpenBudget} />}
-          <BudgetLine plan={plan?.month ?? null} categories={categories} />
+          {!plan && !budget.error && <div aria-busy className="mx-4 mt-4 h-[72px] rounded-xl bg-rack" />}
+          {plan && <TodayCard a={dayAllowance({ day: view.today, txns: plan.txns, total: plan.total, income, subs: plan.subs })} onSetBudget={onOpenBudget} />}
+          <BudgetLine plan={plan ?? null} categories={categories} now={now} />
           <ReminderPrompt />
 
           {view.leftovers.map(([day, list]) => (

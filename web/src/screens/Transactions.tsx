@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { SpentAmount } from "../components/Amount";
 import { EditSheet } from "../components/EditSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
+import { LoadError } from "../components/LoadError";
 import { TxnRow } from "../components/TxnRow";
+import { useCached } from "../lib/cache";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth } from "../lib/dates";
 import { type Account, type Category, loadTxns, type Txn } from "../lib/db";
 import { incomeIds, isTracked, spentOf } from "../lib/inbox";
@@ -11,34 +13,26 @@ import { accountLabel } from "../lib/tickets";
 const select = "h-11 min-w-0 flex-1 rounded-xl border border-seam bg-rack px-3 text-[15px]";
 
 export function Transactions({ categories, accounts, onSignOut }: { categories: Category[]; accounts: Account[]; onSignOut: () => void }) {
-  const [month, setMonth] = useState(currentMonth());
+  const [picked, setPicked] = useState<string | null>(null); // null follows the current month, so it rolls over
+  const month = picked ?? currentMonth();
+  const setMonth = (m: string) => setPicked(m === currentMonth() ? null : m);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [accountId, setAccountId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
-  const [txns, setTxns] = useState<Txn[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Txn | null>(null);
-  const [reload, setReload] = useState(0);
+  // Only this month's unfiltered list is kept on the phone; searches and filters are forgotten once left.
+  const filter = categoryId !== null || accountId !== null || q !== "";
+  const { data: txns, error, reload } = useCached(
+    filter ? `search:${month}|${categoryId}|${accountId}|${q}` : `txns:${month}`,
+    () => loadTxns({ month, categoryId, accountId, q }),
+    { persist: !filter && month === currentMonth() },
+  );
 
   useEffect(() => {
     const id = setTimeout(() => setQ(search), 250);
     return () => clearTimeout(id);
   }, [search]);
-
-  useEffect(() => {
-    let live = true;
-    loadTxns({ month, categoryId, accountId, q })
-      .then((r) => {
-        if (!live) return;
-        setTxns(r);
-        setError(null);
-      })
-      .catch(() => live && setError("Couldn't load transactions. Check your connection."));
-    return () => {
-      live = false;
-    };
-  }, [month, categoryId, accountId, q, reload]);
 
   const days = useMemo(() => {
     const m = new Map<string, Txn[]>();
@@ -50,7 +44,6 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
   }, [txns]);
 
   const income = useMemo(() => incomeIds(categories), [categories]);
-  const filtered = categoryId !== null || accountId !== null || q !== "";
   const isThisMonth = month === currentMonth();
 
   return (
@@ -96,13 +89,13 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
         </div>
       </div>
 
-      {error && <p role="alert" className="px-4 pt-4 text-[15px] text-alert">{error}</p>}
+      {!!error && <LoadError>{txns ? "Couldn't refresh. This list may be out of date." : "Couldn't load transactions. Check your connection."}</LoadError>}
       {!txns && !error && <ListSkeleton />}
 
       {txns && txns.length === 0 && (
         <div className="px-4 pt-10">
-          <p className="text-[17px] font-semibold">{q ? `Nothing matches “${q}”.` : `No transactions in ${monthLabel(month)}${filtered ? " with these filters" : ""}.`}</p>
-          {filtered && (
+          <p className="text-[17px] font-semibold">{q ? `Nothing matches “${q}”.` : `No transactions in ${monthLabel(month)}${filter ? " with these filters" : ""}.`}</p>
+          {filter && (
             <button type="button" onClick={() => { setSearch(""); setCategoryId(null); setAccountId(null); }} className="mt-3 min-h-11 font-semibold text-paper underline underline-offset-4">
               Clear filters
             </button>
@@ -145,7 +138,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
-            setReload((n) => n + 1);
+            reload();
           }}
         />
       )}

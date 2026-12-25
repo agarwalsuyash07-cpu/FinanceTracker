@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { SpentAmount } from "../components/Amount";
 import { BudgetSheet } from "../components/BudgetSheet";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
+import { LoadError } from "../components/LoadError";
 import { SubscriptionSheet } from "../components/SubscriptionSheet";
 import { budgetView, dayAllowance, nextDue, type Sub, subsPerMonth } from "../lib/budget";
+import { useCached } from "../lib/cache";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth, shortDate } from "../lib/dates";
-import { type Account, type Budget as BudgetData, type Category, loadBudget } from "../lib/db";
+import { type Account, type Category, loadBudget } from "../lib/db";
 import { incomeIds, TRACK_FROM } from "../lib/inbox";
 import { formatINR, signedINR } from "../lib/money";
 import { accountLabel, ticketColor } from "../lib/tickets";
@@ -16,23 +18,17 @@ const inr = (p: number) => formatINR(p).replace(/\.00$/, "");
 
 // This month's spend against the plan, where the pace is heading, and per-category limits.
 export function Budget({ categories, accounts }: { categories: Category[]; accounts: Account[] }) {
-  const [month, setMonth] = useState(currentMonth());
-  const [data, setData] = useState<BudgetData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  // oxlint-disable-next-line react/purity -- read fresh on every render, so "today" moves on after a resume
+  const now = new Date();
+  const [picked, setPicked] = useState<string | null>(null); // null follows the current month, so it rolls over
+  const month = picked ?? currentMonth(now);
+  const setMonth = (m: string) => setPicked(m === currentMonth() ? null : m);
+  const { data, error, reload } = useCached(`budget:${month}`, () => loadBudget(month), { persist: month === currentMonth(now) });
+  // What the sheet opened with: it keeps that month, whatever is on screen by the time it saves.
+  const [editing, setEditing] = useState<{ month: string; total: number | null; limits: Map<number, number> } | null>(null);
   const [subSheet, setSubSheet] = useState<Sub | "new" | null>(null);
+  const edit = () => data && setEditing({ month, total: data.total, limits: data.limits });
 
-  const reload = useCallback(() => {
-    loadBudget(month)
-      .then((d) => {
-        setData(d);
-        setError(null);
-      })
-      .catch(() => setError("Couldn't load your budget. Check your connection."));
-  }, [month]);
-  useEffect(reload, [reload]);
-
-  const [now] = useState(() => new Date());
   const v = data?.total ? budgetView({ month, now, txns: data.txns, total: data.total, limits: data.limits, subs: data.subs, income: incomeIds(categories) }) : null;
   const today = istDayKey(now.toISOString());
   // Same allowance as the Inbox stub, so the two screens always agree.
@@ -49,7 +45,7 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
       <div className="flex items-center justify-between px-4 pt-3">
         <h1 className="text-[28px] font-bold leading-tight">Budget</h1>
         {data?.total && (
-          <button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-full border border-seam px-4 text-[15px] font-semibold">Edit</button>
+          <button type="button" onClick={edit} className="min-h-11 rounded-full border border-seam px-4 text-[15px] font-semibold">Edit</button>
         )}
       </div>
       <div className="flex items-center px-2">
@@ -62,14 +58,14 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
         </button>
       </div>
 
-      {error && <p role="alert" className="px-4 pt-4 text-[16px] text-alert">{error}</p>}
+      {!!error && <LoadError>{data ? "Couldn't refresh. These figures may be out of date." : "Couldn't load your budget. Check your connection."}</LoadError>}
       {!data && !error && <div aria-busy className="mx-4 mt-4 h-40 rounded-xl bg-rack" />}
 
       {data && !data.total && (
         <div className="flex flex-1 flex-col justify-end px-4 pb-6">
           <h2 className="text-[24px] font-bold leading-tight">Set a budget for {monthLabel(month)}.</h2>
           <p className="mt-2 max-w-[34ch] text-[16px] text-muted">One number for the month. Category limits are optional. It carries over to next month until you change it.</p>
-          <button type="button" onClick={() => setEditing(true)} className="mt-6 h-14 rounded-xl bg-paper text-[17px] font-bold text-ink">Set monthly budget</button>
+          <button type="button" onClick={edit} className="mt-6 h-14 rounded-xl bg-paper text-[17px] font-bold text-ink">Set monthly budget</button>
         </div>
       )}
 
@@ -206,15 +202,15 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
         />
       )}
 
-      {editing && data && (
+      {editing && (
         <BudgetSheet
-          month={month}
+          month={editing.month}
           categories={categories}
-          total={data.total}
-          limits={data.limits}
-          onClose={() => setEditing(false)}
+          total={editing.total}
+          limits={editing.limits}
+          onClose={() => setEditing(null)}
           onSaved={() => {
-            setEditing(false);
+            setEditing(null);
             reload();
           }}
         />

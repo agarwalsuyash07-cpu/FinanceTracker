@@ -10,13 +10,21 @@ async function save(sub: PushSubscription) {
   if (error) throw error;
 }
 
+let saved = false; // once per app open is enough
+
 // True when the 10 pm prompt should show. iOS only exposes PushManager to the home-screen app.
 export async function needsPush(): Promise<boolean> {
   if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window)) return false;
   if (Notification.permission === "denied") return false;
   const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
   if (Notification.permission === "granted" && sub) {
-    await save(sub); // re-save on every open: the push service may have rotated the address
+    if (!saved) {
+      saved = true; // set before the await, so a second mount doesn't save too
+      await save(sub).catch((e) => { // re-save on every open: the push service may have rotated the address
+        saved = false;
+        throw e;
+      });
+    }
     return false;
   }
   return true;

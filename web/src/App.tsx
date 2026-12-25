@@ -1,7 +1,9 @@
-import type { Session } from "@supabase/supabase-js";
-import { useCallback, useEffect, useState } from "react";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { GaugeIcon, InboxIcon, ListIcon, PeopleIcon } from "./components/Icons";
-import { type Account, type Category, loadRefs } from "./lib/db";
+import { LoadError } from "./components/LoadError";
+import { clearCache, peekCached, refreshShown, useCached } from "./lib/cache";
+import { loadRefs } from "./lib/db";
 import { supabase } from "./lib/supabase";
 import { AddCash } from "./screens/AddCash";
 import { Budget } from "./screens/Budget";
@@ -12,31 +14,72 @@ import { Transactions } from "./screens/Transactions";
 
 type Tab = "inbox" | "budget" | "owed" | "list";
 
+// "unreachable": the stored session couldn't be refreshed and there is nothing saved to show.
+type Auth = "loading" | "in" | "out" | "unreachable";
+
 export default function App() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [auth, setAuth] = useState<Auth>(() => (peekCached("refs") ? "in" : "loading"));
+
+  const signedOut = useCallback(() => {
+    clearCache();
+    setAuth("out");
+  }, []);
+  // A network failure says nothing about the session, so carry on with what's saved.
+  const unknown = useCallback(() => setAuth((a) => (a === "in" || peekCached("refs") ? "in" : "unreachable")), []);
+  const check = useCallback(
+    () =>
+      supabase.auth.getSession().then(({ data, error }) => {
+        if (data.session) setAuth("in");
+        else if (isAuthRetryableFetchError(error)) unknown();
+        else signedOut();
+      }, unknown),
+    [signedOut, unknown],
+  );
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    check();
+    // INITIAL_SESSION also arrives with null when the refresh fails offline, so only SIGNED_OUT counts as signed out.
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (s) setAuth("in");
+      else if (event === "SIGNED_OUT") signedOut();
+    });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [check, signedOut]);
 
-  if (session === undefined) return null;
-  return session ? <Shell /> : <Login />;
+  if (auth === "in") return <Shell />;
+  if (auth === "out") return <Login />;
+  if (auth === "loading") return <Frame />;
+  return (
+    <div className="pt-16">
+      <p role="alert" className="px-4 text-[16px] text-alert">Couldn't reach the server. Check your connection.</p>
+      <button type="button" onClick={() => { setAuth("loading"); check(); }} className="min-h-11 px-4 font-semibold text-paper underline underline-offset-4">
+        Retry
+      </button>
+    </div>
+  );
+}
+
+// The app's outline while the first sign-in check runs.
+function Frame() {
+  return (
+    <div aria-busy className="min-h-dvh px-4 pt-[calc(env(safe-area-inset-top)+12px)]">
+      <div className="h-9 w-32 rounded-lg bg-rack" />
+      <div className="mt-4 h-24 rounded-xl bg-rack" />
+      <Nav tab={null} />
+    </div>
+  );
 }
 
 function Shell() {
-  const [refs, setRefs] = useState<{ categories: Category[]; accounts: Account[] } | null>(null);
-  const [error, setError] = useState(false);
+  const refs = useCached("refs", loadRefs, { persist: true });
   const [tab, setTab] = useState<Tab>(() => (location.hash === "#list" ? "list" : location.hash === "#owed" ? "owed" : location.hash === "#budget" ? "budget" : "inbox"));
   const [adding, setAdding] = useState(location.hash === "#add");
-  const [inboxKey, setInboxKey] = useState(0);
   const [pending, setPending] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadRefs().then(setRefs).catch(() => setError(true));
-  }, []);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0); // one tab's scroll position means nothing on another
+  }, [tab]);
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(null), 2600);
@@ -45,28 +88,39 @@ function Shell() {
 
   const notify = useCallback((m: string) => setToast(m), []);
   const onCount = useCallback((n: number) => setPending(n), []);
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) notify("Couldn't sign out. Check your connection and try again.");
+  };
 
-  if (error) return <p role="alert" className="px-4 pt-16 text-[16px] text-alert">Couldn't reach the server. Check your connection and reopen the app.</p>;
-  if (!refs) return null;
-
-  const { categories, accounts } = refs;
+  const { categories, accounts } = refs.data ?? {};
+  const unreachable = !refs.data && !!refs.error;
   return (
     <div className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)]">
       <main className="flex flex-1 flex-col pb-[calc(64px+env(safe-area-inset-bottom))]">
-        {tab === "inbox" && <Inbox key={inboxKey} categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} onOpenBudget={() => setTab("budget")} />}
-        {tab === "budget" && <Budget categories={categories} accounts={accounts} />}
-        {tab === "owed" && <Owed categories={categories} accounts={accounts} notify={notify} />}
-        {tab === "list" && <Transactions categories={categories} accounts={accounts} onSignOut={() => supabase.auth.signOut()} />}
+        {unreachable && <LoadError className="pt-16">Couldn't reach the server. Check your connection.</LoadError>}
+        {/* The Inbox mounts before refs arrive, so its own loads start alongside them. */}
+        {!unreachable && tab === "inbox" && <Inbox categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} onOpenBudget={() => setTab("budget")} />}
+        {!unreachable && tab !== "inbox" && !refs.data && <div aria-busy className="mx-4 mt-16 h-24 rounded-xl bg-rack" />}
+        {categories && accounts && (
+          <>
+            {tab === "budget" && <Budget categories={categories} accounts={accounts} />}
+            {tab === "owed" && <Owed categories={categories} accounts={accounts} notify={notify} />}
+            {tab === "list" && <Transactions categories={categories} accounts={accounts} onSignOut={signOut} />}
+          </>
+        )}
+        {refs.data && !!refs.error && <LoadError>Couldn't refresh categories and accounts. They may be out of date.</LoadError>}
       </main>
 
-      {adding && (
+      {adding && categories && accounts && (
         <AddCash
           categories={categories}
           cash={accounts.find((a) => a.type === "cash")}
           notify={notify}
-          onClose={() => {
+          onClose={() => setAdding(false)}
+          onSaved={() => {
             setAdding(false);
-            setInboxKey((k) => k + 1);
+            refreshShown();
           }}
         />
       )}
@@ -77,23 +131,29 @@ function Shell() {
         </p>
       )}
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-seam bg-satchel pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-4">
-          <TabButton label="Inbox" active={tab === "inbox"} onClick={() => setTab("inbox")} badge={pending || null}>
-            <InboxIcon />
-          </TabButton>
-          <TabButton label="Budget" active={tab === "budget"} onClick={() => setTab("budget")}>
-            <GaugeIcon />
-          </TabButton>
-          <TabButton label="Who owes me" active={tab === "owed"} onClick={() => setTab("owed")}>
-            <PeopleIcon />
-          </TabButton>
-          <TabButton label="Transactions" active={tab === "list"} onClick={() => setTab("list")}>
-            <ListIcon />
-          </TabButton>
-        </div>
-      </nav>
+      <Nav tab={tab} onTab={setTab} badge={pending} />
     </div>
+  );
+}
+
+function Nav({ tab, onTab, badge }: { tab: Tab | null; onTab?: (t: Tab) => void; badge?: number | null }) {
+  return (
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-seam bg-satchel pb-[env(safe-area-inset-bottom)]">
+      <div className="grid grid-cols-4">
+        <TabButton label="Inbox" active={tab === "inbox"} onClick={() => onTab?.("inbox")} badge={badge || null}>
+          <InboxIcon />
+        </TabButton>
+        <TabButton label="Budget" active={tab === "budget"} onClick={() => onTab?.("budget")}>
+          <GaugeIcon />
+        </TabButton>
+        <TabButton label="Who owes me" active={tab === "owed"} onClick={() => onTab?.("owed")}>
+          <PeopleIcon />
+        </TabButton>
+        <TabButton label="Transactions" active={tab === "list"} onClick={() => onTab?.("list")}>
+          <ListIcon />
+        </TabButton>
+      </div>
+    </nav>
   );
 }
 
