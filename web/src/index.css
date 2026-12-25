@@ -44,7 +44,8 @@ dialog {
 }
 
 /* One failed load, one Retry: the screen's own error stands for the categories-and-accounts one. */
-main:has(> section [data-load-error], > [data-load-error]) > [data-refs-error] {
+main:has(> section [data-load-error], > [data-load-error]) > [data-refs-error],
+main:has([data-load-error]) > [data-connecting] {
   display: none;
 }
 

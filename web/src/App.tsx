@@ -67,6 +67,7 @@ function Frame() {
 }
 
 function Shell() {
+  const [savedRefs] = useState(() => peekCached("refs"));
   const refs = useCached("refs", loadRefs, { persist: true });
   const [tab, setTab] = useState<Tab>(() => (location.hash === "#list" ? "list" : location.hash === "#owed" ? "owed" : location.hash === "#budget" ? "budget" : "inbox"));
   const [adding, setAdding] = useState(location.hash === "#add");
@@ -94,6 +95,8 @@ function Shell() {
   return (
     <div className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)]">
       <main className="flex flex-1 flex-col pb-[calc(64px+env(safe-area-inset-bottom))]">
+        {/* Requests wait for the session check, so the first categories reply covers both. */}
+        {savedRefs !== undefined && refs.data === savedRefs && !refs.error && <Connecting />}
         {unreachable && <LoadError className="pt-16">Couldn't reach the server. Check your connection.</LoadError>}
         {/* The Inbox mounts before refs arrive, so its own loads start alongside them. */}
         {!unreachable && tab === "inbox" && <Inbox categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} onOpenBudget={() => setTab("budget")} notify={notify} />}
@@ -134,6 +137,20 @@ function Shell() {
 
       <Nav tab={tab} onTab={setTab} badge={pending} />
     </div>
+  );
+}
+
+// Says that old figures are on screen when the first reply is slow. It sits in the gap above the title, so nothing moves.
+function Connecting() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(id);
+  }, []);
+  return slow && (
+    <p role="status" data-connecting className="pointer-events-none absolute inset-x-0 text-center text-[12px] leading-3 text-dim">
+      Showing saved data while connecting…
+    </p>
   );
 }
 
