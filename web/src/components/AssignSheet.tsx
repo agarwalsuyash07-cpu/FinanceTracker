@@ -51,6 +51,7 @@ export function AssignSheet({ txn, owed, names, lent = false, onClose, onSaved }
     setError(null);
     try {
       await setSplit(txn.id, people);
+      ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
       onSaved();
     } catch {
       setError("Couldn't save. Check your connection and try again.");
@@ -63,6 +64,7 @@ export function AssignSheet({ txn, owed, names, lent = false, onClose, onSaved }
       ref={ref}
       tabIndex={-1}
       onClose={onClose}
+      onCancel={(e) => busy && e.preventDefault()} // leaving wouldn't stop the save, and would hide its failure
       aria-labelledby="assign-title"
       className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper outline-none backdrop:bg-black/60"
     >
@@ -80,7 +82,7 @@ export function AssignSheet({ txn, owed, names, lent = false, onClose, onSaved }
               {dayLabel(istDayKey(txn.occurred_at))}, <span className="font-num font-bold text-out">{signedINR(txn.amount_paise, "out")}</span>
             </p>
           </div>
-          <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted">Cancel</button>
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted disabled:text-dim">Cancel</button>
         </div>
 
         <datalist id="owed-names">{names.map((n) => <option key={n} value={n} />)}</datalist>

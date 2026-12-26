@@ -3,6 +3,7 @@ import { istDayKey } from "../lib/dates";
 import { addDebt, deleteDebt, updateDebt } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { lentOn, type Owed } from "../lib/owed";
+import { DeleteButton } from "./DeleteButton";
 
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`.replace(/\.00$/, "");
 const field = "h-12 w-full rounded-xl border border-seam bg-rack px-4 text-[16px] placeholder:text-dim";
@@ -21,7 +22,6 @@ export function DebtSheet({ debt, names, onClose, onSaved }: {
   const [lent, setLent] = useState(() => (debt ? lentOn(debt) : istDayKey(new Date().toISOString())));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [armedDelete, setArmedDelete] = useState(false);
 
   useEffect(() => {
     ref.current?.showModal();
@@ -36,6 +36,7 @@ export function DebtSheet({ debt, names, onClose, onSaved }: {
     setError(null);
     try {
       await fn();
+      ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
       onSaved();
     } catch {
       setError("Couldn't save. Check your connection and try again.");
@@ -48,6 +49,7 @@ export function DebtSheet({ debt, names, onClose, onSaved }: {
       ref={ref}
       tabIndex={-1}
       onClose={onClose}
+      onCancel={(e) => busy && e.preventDefault()} // leaving wouldn't stop the save, and would hide its failure
       aria-labelledby="debt-title"
       className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper outline-none backdrop:bg-black/60"
     >
@@ -62,7 +64,7 @@ export function DebtSheet({ debt, names, onClose, onSaved }: {
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="debt-title" className="text-[20px] font-bold">{debt ? "Edit what's owed" : "Add what's owed"}</h2>
-          <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted">Cancel</button>
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted disabled:text-dim">Cancel</button>
         </div>
 
         <datalist id="debt-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
@@ -89,14 +91,7 @@ export function DebtSheet({ debt, names, onClose, onSaved }: {
           {debt ? "Save changes" : "Add"}
         </button>
         {debt && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (armedDelete ? run(() => deleteDebt(debt.id)) : setArmedDelete(true))}
-            className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
-          >
-            {armedDelete ? "Tap again to delete" : "Delete"}
-          </button>
+          <DeleteButton label="Delete" disabled={busy} onDelete={() => run(() => deleteDebt(debt.id))} />
         )}
       </form>
     </dialog>

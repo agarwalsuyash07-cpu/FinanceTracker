@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { LoadError } from "../components/LoadError";
 import { SubscriptionSheet } from "../components/SubscriptionSheet";
 import { budgetView, dayAllowance, nextDue, type Sub, subsPerMonth } from "../lib/budget";
-import { useCached } from "../lib/cache";
+import { refreshShown, useCached } from "../lib/cache";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth, shortDate } from "../lib/dates";
 import { type Account, type Category, loadBudget } from "../lib/db";
 import { incomeIds, TRACK_FROM } from "../lib/inbox";
@@ -23,7 +23,7 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
   const [picked, setPicked] = useState<string | null>(null); // null follows the current month, so it rolls over
   const month = picked ?? currentMonth(now);
   const setMonth = (m: string) => setPicked(m === currentMonth() ? null : m);
-  const { data, error, reload } = useCached(`budget:${month}`, () => loadBudget(month), { persist: month === currentMonth(now) });
+  const { data, error } = useCached(`budget:${month}`, () => loadBudget(month), { persist: month === currentMonth(now) });
   // What the sheet opened with: it keeps that month, whatever is on screen by the time it saves.
   const [editing, setEditing] = useState<{ month: string; total: number | null; limits: Map<number, number> } | null>(null);
   const [subSheet, setSubSheet] = useState<Sub | "new" | null>(null);
@@ -195,10 +195,7 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
           due={subSheet === "new" ? null : nextDue(subSheet, today)}
           accounts={accounts}
           onClose={() => setSubSheet(null)}
-          onSaved={() => {
-            setSubSheet(null);
-            reload();
-          }}
+          onSaved={refreshShown}
         />
       )}
 
@@ -209,10 +206,7 @@ export function Budget({ categories, accounts }: { categories: Category[]; accou
           total={editing.total}
           limits={editing.limits}
           onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            reload();
-          }}
+          onSaved={refreshShown}
         />
       )}
     </section>

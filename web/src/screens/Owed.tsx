@@ -4,7 +4,7 @@ import { DebtSheet } from "../components/DebtSheet";
 import { LoadError } from "../components/LoadError";
 import { PaybackSheet } from "../components/PaybackSheet";
 import { TxnRow } from "../components/TxnRow";
-import { useCached } from "../lib/cache";
+import { refreshShown, useCached } from "../lib/cache";
 import { dayLabel, istDayKey } from "../lib/dates";
 import { type Account, type Category, loadOwedData, reopenDebt, settleOwed, type Txn } from "../lib/db";
 import { formatINR, signedINR } from "../lib/money";
@@ -174,9 +174,8 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
           label={what(paying)}
           onClose={() => setPaying(null)}
           onSaved={() => {
-            setPaying(null);
             notify(`Saved what ${paying.person} paid back`);
-            reload();
+            refreshShown();
           }}
         />
       )}
@@ -186,10 +185,7 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
           debt={debtSheet === "new" ? null : debtSheet}
           names={names}
           onClose={() => setDebtSheet(null)}
-          onSaved={() => {
-            setDebtSheet(null);
-            reload();
-          }}
+          onSaved={refreshShown}
         />
       )}
 
@@ -200,10 +196,7 @@ export function Owed({ categories, accounts, notify }: { categories: Category[];
           lent={isLent(categories.find((c) => c.id === assigning.category_id))}
           names={names}
           onClose={() => setAssigning(null)}
-          onSaved={() => {
-            setAssigning(null);
-            reload();
-          }}
+          onSaved={refreshShown}
         />
       )}
     </section>

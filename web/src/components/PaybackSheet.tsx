@@ -31,6 +31,7 @@ export function PaybackSheet({ debt, label, onClose, onSaved }: {
       ref={ref}
       tabIndex={-1}
       onClose={onClose}
+      onCancel={(e) => busy && e.preventDefault()} // leaving wouldn't stop the save, and would hide its failure
       aria-labelledby="payback-title"
       className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper outline-none backdrop:bg-black/60"
     >
@@ -42,6 +43,7 @@ export function PaybackSheet({ debt, label, onClose, onSaved }: {
           setError(null);
           try {
             await settleDebt(debt.id, paise!);
+            ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
             onSaved();
           } catch {
             setError("Couldn't save. Check your connection and try again.");
@@ -55,7 +57,7 @@ export function PaybackSheet({ debt, label, onClose, onSaved }: {
             <h2 id="payback-title" className="truncate text-[20px] font-bold">{debt.person} paid back</h2>
             <p className="truncate text-[14px] text-dim">{label}, <span className="font-num font-bold">{formatINR(debt.amount_paise)}</span> owed</p>
           </div>
-          <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted">Cancel</button>
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted disabled:text-dim">Cancel</button>
         </div>
 
         <label className="flex flex-col gap-1 text-[13px] font-semibold text-muted">

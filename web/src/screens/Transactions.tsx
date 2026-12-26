@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { LoadError } from "../components/LoadError";
 import { TxnRow } from "../components/TxnRow";
 import { UnreadableSheet } from "../components/UnreadableSheet";
-import { useCached } from "../lib/cache";
+import { refreshShown, useCached } from "../lib/cache";
 import { currentMonth, dayLabel, istDayKey, monthLabel, shiftMonth } from "../lib/dates";
 import { type Account, type Category, loadTxns, loadUnreadable, type RawEmail, type Txn } from "../lib/db";
 import { incomeIds, isTracked, spentOf } from "../lib/inbox";
@@ -25,7 +25,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
   const [editing, setEditing] = useState<Txn | null>(null);
   // Only this month's unfiltered list is kept on the phone; searches and filters are forgotten once left.
   const filter = categoryId !== null || accountId !== null || q !== "";
-  const { data: txns, error, reload } = useCached(
+  const { data: txns, error } = useCached(
     filter ? `search:${month}|${categoryId}|${accountId}|${q}` : `txns:${month}`,
     () => loadTxns({ month, categoryId, accountId, q }),
     { persist: !filter && month === currentMonth() },
@@ -151,10 +151,7 @@ export function Transactions({ categories, accounts, onSignOut }: { categories: 
           categories={categories}
           accounts={accounts}
           onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            reload();
-          }}
+          onSaved={refreshShown}
         />
       )}
     </section>

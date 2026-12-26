@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BackspaceIcon, ChevronLeft } from "../components/Icons";
 import { TicketGrid } from "../components/TicketGrid";
 import { type Account, addCash, type Category } from "../lib/db";
@@ -23,6 +23,7 @@ export function AddCash({ categories, cash, notify, onClose, onSaved }: {
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const ref = useRef<HTMLElement>(null);
   const [amount, setAmount] = useState("");
   const [step, setStep] = useState<"amount" | "category">("amount");
   const [note, setNote] = useState("");
@@ -38,6 +39,7 @@ export function AddCash({ categories, cash, notify, onClose, onSaved }: {
     try {
       await addCash(paise, categoryId, note.trim() || null, split || isLent(categories.find((c) => c.id === categoryId)), cash.id);
       notify(`Saved ${formatINR(paise)} to ${categories.find((c) => c.id === categoryId)?.name}`);
+      if (ref.current) onClose(); // empty once left, so a late save doesn't close a newer Add cash
       onSaved();
     } catch {
       setError("Couldn't save. Check your connection and tap the category again.");
@@ -46,14 +48,14 @@ export function AddCash({ categories, cash, notify, onClose, onSaved }: {
   }
 
   const back = (label: React.ReactNode, onClick: () => void) => (
-    <button type="button" onClick={onClick} className="mx-2 mt-2 flex min-h-11 items-center gap-1 self-start px-2 text-muted">
+    <button type="button" disabled={saving !== null} onClick={onClick} className="mx-2 mt-2 flex min-h-11 items-center gap-1 self-start px-2 text-muted">
       <ChevronLeft />
       {label}
     </button>
   );
 
   return (
-    <section data-overlay className="fixed inset-0 z-30 flex flex-col bg-satchel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+    <section ref={ref} data-overlay className="fixed inset-0 z-30 flex flex-col bg-satchel pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       {step === "category" ? (
         <>
           {back(<span className="font-num text-[24px] font-bold text-paper">{formatINR(paise!)}</span>, () => setStep("amount"))}

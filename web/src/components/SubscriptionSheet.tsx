@@ -3,6 +3,7 @@ import type { Sub } from "../lib/budget";
 import { type Account, deleteSub, saveSub } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { accountLabel } from "../lib/tickets";
+import { DeleteButton } from "./DeleteButton";
 
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`.replace(/\.00$/, "");
 const field = "h-12 w-full rounded-xl border border-seam bg-rack px-4 text-[16px] placeholder:text-dim";
@@ -23,7 +24,6 @@ export function SubscriptionSheet({ sub, due, accounts, onClose, onSaved }: {
   const [nextDue, setNextDue] = useState(due ?? "");
   const [accountId, setAccountId] = useState(String(sub?.account_id ?? accounts.find((a) => a.type === "credit_card")?.id ?? ""));
   const [active, setActive] = useState(sub?.active ?? true);
-  const [armedDelete, setArmedDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +40,7 @@ export function SubscriptionSheet({ sub, due, accounts, onClose, onSaved }: {
     setError(null);
     try {
       await fn();
+      ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
       onSaved();
     } catch {
       setError("Couldn't save. Check your connection and try again.");
@@ -52,6 +53,7 @@ export function SubscriptionSheet({ sub, due, accounts, onClose, onSaved }: {
       ref={ref}
       tabIndex={-1}
       onClose={onClose}
+      onCancel={(e) => busy && e.preventDefault()} // leaving wouldn't stop the save, and would hide its failure
       aria-labelledby="sub-title"
       className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper outline-none backdrop:bg-black/60"
     >
@@ -66,7 +68,7 @@ export function SubscriptionSheet({ sub, due, accounts, onClose, onSaved }: {
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="sub-title" className="text-[20px] font-bold">{sub ? "Edit subscription" : "Add subscription"}</h2>
-          <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted">Cancel</button>
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted disabled:text-dim">Cancel</button>
         </div>
 
         <label className="flex flex-col gap-1 text-[13px] font-semibold text-muted">
@@ -104,14 +106,7 @@ export function SubscriptionSheet({ sub, due, accounts, onClose, onSaved }: {
           {sub ? "Save changes" : "Add subscription"}
         </button>
         {sub && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (armedDelete ? run(() => deleteSub(sub.id)) : setArmedDelete(true))}
-            className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
-          >
-            {armedDelete ? "Tap again to delete" : "Delete subscription"}
-          </button>
+          <DeleteButton label="Delete subscription" disabled={busy} onDelete={() => run(() => deleteSub(sub.id))} />
         )}
       </form>
     </dialog>

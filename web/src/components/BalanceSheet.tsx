@@ -30,6 +30,7 @@ export function BalanceSheet({ kind, accountId, current, onClose, onSaved }: {
     setError(null);
     try {
       await setBalance(accountId, paise!);
+      ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
       onSaved();
     } catch {
       setError("Couldn't save. Check your connection and try again.");
@@ -42,6 +43,7 @@ export function BalanceSheet({ kind, accountId, current, onClose, onSaved }: {
       ref={ref}
       tabIndex={-1}
       onClose={onClose}
+      onCancel={(e) => busy && e.preventDefault()} // leaving wouldn't stop the save, and would hide its failure
       aria-labelledby="balance-title"
       className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper outline-none backdrop:bg-black/60"
     >
@@ -54,7 +56,7 @@ export function BalanceSheet({ kind, accountId, current, onClose, onSaved }: {
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="balance-title" className="text-[20px] font-bold">{kind === "bank" ? "Set bank balance" : "Set cash in hand"}</h2>
-          <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted">Cancel</button>
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted disabled:text-dim">Cancel</button>
         </div>
         <label className="flex flex-col gap-1 text-[13px] font-semibold text-muted">
           {kind === "bank" ? "What your HDFC app shows right now" : "What's in your wallet right now"}

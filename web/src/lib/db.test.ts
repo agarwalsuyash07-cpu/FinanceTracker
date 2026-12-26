@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { confirmTxn, markTransfer, type Txn } from "./db";
+import { confirmTxn, deleteTxn, markTransfer, type Txn } from "./db";
 
 // "as string" keeps tsc from pulling the demo into the app build.
 vi.mock("./supabase", () => import("../../demo/fake-supabase" as string));
@@ -43,41 +43,50 @@ describe("confirmTxn with Always", () => {
   });
 });
 
-describe("markTransfer into cash", () => {
-  it("leaves no cash behind when the payment ends up filed as something else", async () => {
-    const t = { ...get(1) } as unknown as Txn;
-    demo().fail = "update:transactions"; // the cash row can be taken back at once
-    await expect(markTransfer(t, 3)).rejects.toThrow();
-    expect(cashRows()).toHaveLength(0);
+describe("markTransfer", () => {
+  const t = () => ({ ...get(1) }) as unknown as Txn;
 
-    let calls = 0; // now the network dies right after the cash row: taking it back fails too
-    Object.defineProperty(demo(), "fail", { configurable: true, get: () => (calls++ ? "all" : "") });
-    await expect(markTransfer(t, 3)).rejects.toThrow();
-    Object.defineProperty(demo(), "fail", { configurable: true, writable: true, value: "" });
-    expect(cashRows()).toHaveLength(1);
-    await confirmTxn(t, 1, { ...opts, always: false });
-    expect(cashRows()).toHaveLength(0);
-    expect(get(1)).toMatchObject({ status: "confirmed", category_id: 1 });
-  });
-
-  it("leaves the payment pending if the cash row fails, and a retry adds one row", async () => {
-    const t = { ...get(1) } as unknown as Txn;
-    demo().fail = "upsert:transactions";
-    await expect(markTransfer(t, 3)).rejects.toThrow();
+  it("leaves the payment pending with no cash when the request fails, and a retry adds one cash row", async () => {
+    demo().fail = "mark_transfer";
+    await expect(markTransfer(t(), 3)).rejects.toThrow();
     expect(get(1).status).toBe("pending");
     expect(cashRows()).toHaveLength(0);
     demo().fail = "";
-    await markTransfer(t, 3);
-    expect(cashRows()).toHaveLength(1);
+    await markTransfer(t(), 3);
+    await markTransfer(t(), 3);
+    expect(cashRows()).toMatchObject([{ upi_ref: "cash:1", amount_paise: 500, direction: "credit", is_transfer: true }]);
+    expect(get(1)).toMatchObject({ is_transfer: true, status: "confirmed", category_id: null });
   });
 
-  it("adds no second cash row when the payment update failed after the cash row went in", async () => {
-    const t = { ...get(1) } as unknown as Txn;
-    demo().fail = "update:transactions";
-    await expect(markTransfer(t, 3)).rejects.toThrow();
-    demo().fail = "";
-    await markTransfer(t, 3);
-    expect(cashRows()).toHaveLength(1);
+  it("takes the amount from the stored payment", async () => {
+    const stale = t();
+    get(1).amount_paise = 700;
+    await markTransfer(stale, 3);
+    expect(cashRows()).toMatchObject([{ amount_paise: 700 }]);
+  });
+
+  it("removes the cash side when no cash came out", async () => {
+    await markTransfer(t(), 3);
+    await markTransfer(t(), null);
+    expect(cashRows()).toHaveLength(0);
     expect(get(1)).toMatchObject({ is_transfer: true, status: "confirmed" });
+  });
+
+  it("leaves no cash behind when the reply was lost and the payment is then filed as spending or deleted", async () => {
+    const seen = t(); // the app still thinks it's pending
+    await markTransfer(seen, 3);
+    await confirmTxn(seen, 1, { ...opts, always: false });
+    expect(cashRows()).toHaveLength(0);
+    expect(get(1)).toMatchObject({ is_transfer: false, category_id: 1, status: "confirmed" });
+    await markTransfer(seen, 3);
+    await deleteTxn(1);
+    expect(cashRows()).toHaveLength(0);
+  });
+
+  it("refuses cash from money in, or into an account that isn't cash", async () => {
+    await expect(markTransfer(get(3) as unknown as Txn, 3)).rejects.toThrow();
+    await expect(markTransfer(t(), 2)).rejects.toThrow();
+    expect([get(1).status, get(3).status]).toEqual(["pending", "pending"]);
+    expect(cashRows()).toHaveLength(0);
   });
 });

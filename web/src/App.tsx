@@ -67,22 +67,43 @@ function Frame() {
 }
 
 function Shell() {
+  const [savedRefs] = useState(() => peekCached("refs"));
   const refs = useCached("refs", loadRefs, { persist: true });
   const [tab, setTab] = useState<Tab>(() => (location.hash === "#list" ? "list" : location.hash === "#owed" ? "owed" : location.hash === "#budget" ? "budget" : "inbox"));
   const [adding, setAdding] = useState(location.hash === "#add");
   const [pending, setPending] = useState<number | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; unsaved: number[] } | null>(null); // unsaved: payments whose sort failed
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0); // one tab's scroll position means nothing on another
   }, [tab]);
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => setToast(null), 2600);
+    const id = setTimeout(() => setToast(null), toast.unsaved.length ? 6000 : 2600);
     return () => clearTimeout(id);
   }, [toast]);
 
-  const notify = useCallback((m: string) => setToast(m), []);
+  // Sorts failing close together would replace each other's toast, so they're counted into one.
+  // A sheet opened after the toast would cover it, so the toast goes back on top of the pile.
+  useEffect(() => {
+    if (!toast) return;
+    const opened = new MutationObserver((changes) => {
+      if (!changes.some((c) => (c.target as Element).matches("dialog[open]"))) return;
+      const el = document.querySelector<HTMLElement>("[data-toast]");
+      el?.hidePopover?.();
+      el?.showPopover?.();
+    });
+    opened.observe(document.body, { subtree: true, attributeFilter: ["open"] });
+    return () => opened.disconnect();
+  }, [toast]);
+
+  const notify = useCallback((m: string, unsaved: number[] = []) => {
+    setToast((t) => {
+      const ids = unsaved.length ? [...new Set([...(t?.unsaved ?? []), ...unsaved])] : [];
+      const several = ids.length > unsaved.length;
+      return { text: several ? `Couldn't save ${ids.length} payments. Sort them again from the Inbox.` : m, unsaved: ids };
+    });
+  }, []);
   const onCount = useCallback((n: number) => setPending(n), []);
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
@@ -94,6 +115,8 @@ function Shell() {
   return (
     <div className="flex min-h-dvh flex-col pt-[env(safe-area-inset-top)]">
       <main className="flex flex-1 flex-col pb-[calc(64px+env(safe-area-inset-bottom))]">
+        {/* Requests wait for the session check, so the first categories reply covers both. */}
+        {savedRefs !== undefined && refs.data === savedRefs && !refs.error && <Connecting />}
         {unreachable && <LoadError className="pt-16">Couldn't reach the server. Check your connection.</LoadError>}
         {/* The Inbox mounts before refs arrive, so its own loads start alongside them. */}
         {!unreachable && tab === "inbox" && <Inbox categories={categories} accounts={accounts} onCount={onCount} onAddCash={() => setAdding(true)} onOpenBudget={() => setTab("budget")} notify={notify} />}
@@ -105,7 +128,11 @@ function Shell() {
             {tab === "list" && <Transactions categories={categories} accounts={accounts} onSignOut={signOut} />}
           </>
         )}
-        {refs.data && !!refs.error && <LoadError>Couldn't refresh categories and accounts. They may be out of date.</LoadError>}
+        {refs.data && !!refs.error && (
+          <div data-refs-error>
+            <LoadError>Couldn't refresh categories and accounts. They may be out of date.</LoadError>
+          </div>
+        )}
       </main>
 
       {adding && categories && accounts && (
@@ -114,22 +141,33 @@ function Shell() {
           cash={accounts.find((a) => a.type === "cash")}
           notify={notify}
           onClose={() => setAdding(false)}
-          onSaved={() => {
-            setAdding(false);
-            refreshShown();
-          }}
+          onSaved={refreshShown}
         />
       )}
 
       {toast && (
         // A popover, so it also shows above an open sheet.
-        <p role="status" popover="manual" ref={(el) => el?.showPopover?.()} className="fixed inset-x-4 top-auto w-auto bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 rounded-xl bg-paper px-4 py-3 text-[15px] font-semibold text-ink">
-          {toast}
+        <p data-toast role="status" popover="manual" ref={(el) => el?.showPopover?.()} className={`fixed inset-x-4 top-auto w-auto ${toast.unsaved.length ? "bottom-[calc(148px+env(safe-area-inset-bottom))]" : "bottom-[calc(76px+env(safe-area-inset-bottom))]"} z-40 rounded-xl bg-paper px-4 py-3 text-[15px] font-semibold text-ink`}>
+          {toast.text}
         </p>
       )}
 
       <Nav tab={tab} onTab={setTab} badge={pending} />
     </div>
+  );
+}
+
+// Says that old figures are on screen when the first reply is slow. It sits in the gap above the title, so nothing moves.
+function Connecting() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(id);
+  }, []);
+  return slow && (
+    <p role="status" data-connecting className="pointer-events-none absolute inset-x-0 text-center text-[12px] leading-3 text-dim">
+      Showing saved data while connecting…
+    </p>
   );
 }
 

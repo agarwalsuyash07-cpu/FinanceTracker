@@ -14,6 +14,8 @@ const PUNCH_MS = 320;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const named = (t: Txn) => `${t.payee ?? "Cash"} ${signedINR(t.amount_paise, tone(t))}`;
+// The toast sits over a sheet's title, so a long bank name mustn't push it down onto the fields.
+const clip = (s: string | null) => (s && s.length > 20 ? `${s.slice(0, 20).trimEnd()}…` : s);
 
 // End-of-day sorting: one paper stub at a time; a category tap punches it and the next rises.
 // The save carries on behind; if it fails, the payment comes back.
@@ -22,7 +24,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
   categories: Category[];
   accounts: Account[];
   history?: Past[]; // missing just means no "Last time" hint
-  notify: (m: string) => void;
+  notify: (m: string, unsaved?: number[]) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -47,6 +49,9 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
   useEffect(() => {
     if (queue.length === 0) ref.current?.close();
   }, [queue]);
+  useEffect(() => {
+    ref.current?.scrollTo(0, 0); // a short screen may have scrolled to reach a ticket
+  }, [t?.id]);
   useEffect(
     () =>
       takeFailures((lost, rows) => {
@@ -97,7 +102,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
     result.then(async (ok) => {
       if (ok) return;
       await punched; // so the payment has left the queue before it comes back
-      if (!handBack(tapped, rows)) notify(`Couldn't save ${named(tapped)}. Sort it again from the Inbox.`);
+      if (!handBack(tapped, rows)) notify(`Couldn't save ${named({ ...tapped, payee: clip(tapped.payee) })}. Sort it again from the Inbox.`, rows.map((r) => r.id));
     });
     await punched;
     setQueue((q) => q.filter((x) => !rows.some((r) => r.id === x.id)));
@@ -128,7 +133,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
       aria-label="Sort payments"
       className="m-0 h-dvh max-h-none w-full max-w-none bg-satchel p-0 text-paper"
     >
-      <div className="flex h-full flex-col pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+      <div className="flex min-h-full flex-col pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
         <div className="flex items-center justify-between px-4 pt-2">
           <p className="text-[15px] text-muted">{queue.length} left to sort</p>
           <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-paper">
@@ -195,7 +200,7 @@ export function SortSheet({ queue: initial, categories, accounts, history, notif
           </p>
         )}
 
-        <ul className="mt-2 min-h-0 flex-1 overflow-hidden px-4" aria-label="Up next">
+        <ul className="mt-2 min-h-0 grow basis-0 overflow-hidden px-4" aria-label="Up next">
           {queue.slice(1, 5).map((n) => (
             <li key={n.id}>
               <button

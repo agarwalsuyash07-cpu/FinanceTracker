@@ -128,6 +128,12 @@ const orTest = (expr: string) => {
   return (r: Row) => parts.some((p) => p.test(r[p.col], p.x));
 };
 
+// Same as the DB triggers: un-marking or deleting a transfer takes its cash side with it.
+const dropCashSides = (gone: Row[]) => {
+  const refs = gone.filter((r) => r.is_transfer).map((r) => `cash:${r.id}`);
+  tables.transactions = tables.transactions.filter((r) => !refs.includes(r.upi_ref as string));
+};
+
 function query(table: string) {
   const tests: ((r: Row) => boolean)[] = [];
   const sorts: { k: string; asc: boolean }[] = [];
@@ -164,8 +170,16 @@ function query(table: string) {
           else insertRow(table, r);
         }
       }),
-    update: (patch: Row) => mutate("update", (hits) => hits.forEach((r) => Object.assign(r, patch))),
-    delete: () => mutate("delete", (hits) => void (tables[table] = tables[table].filter((r) => !hits.includes(r)))),
+    update: (patch: Row) =>
+      mutate("update", (hits) => {
+        if (table === "transactions" && patch.is_transfer === false) dropCashSides(hits);
+        hits.forEach((r) => Object.assign(r, patch));
+      }),
+    delete: () =>
+      mutate("delete", (hits) => {
+        tables[table] = tables[table].filter((r) => !hits.includes(r));
+        if (table === "transactions") dropCashSides(hits);
+      }),
     or: (expr: string) => where(orTest(expr)),
     in: (k: string, v: unknown[]) => where((r) => v.includes(r[k])),
     eq: (k: string, v: unknown) => where((r) => r[k] === v),
@@ -182,7 +196,7 @@ function query(table: string) {
   return q;
 }
 
-// Same rules as the set_split and settle_debt SQL functions.
+// Same rules as the set_split, settle_debt and mark_transfer SQL functions.
 const RPC: Record<string, (a: Record<string, never>) => void> = {
   set_split: ({ p_txn, p_people }: { p_txn: number; p_people: { person: string; amount_paise: number }[] }) => {
     const txn = tables.transactions.find((t) => t.id === p_txn)!;
@@ -203,6 +217,27 @@ const RPC: Record<string, (a: Record<string, never>) => void> = {
       insertRow("owed", { transaction_id: d.transaction_id, person: d.person, amount_paise: p_amount, note: d.note, lent_on: d.lent_on, settled_at });
     }
   },
+};
+
+RPC.mark_transfer = ({ p_txn, p_cash_account }: { p_txn: number; p_cash_account: number | null }) => {
+  const txn = tables.transactions.find((t) => t.id === p_txn);
+  if (!txn) throw new Error("no payment");
+  if (p_cash_account !== null) {
+    if (txn.direction !== "debit") throw new Error("only money out can become cash");
+    if (!tables.accounts.some((a) => a.id === p_cash_account && a.type === "cash")) throw new Error("not a cash account");
+  }
+  Object.assign(txn, { is_transfer: true, status: "confirmed", category_id: null, is_split: false });
+  const upi_ref = `cash:${p_txn}`;
+  const old = tables.transactions.find((t) => t.upi_ref === upi_ref);
+  if (p_cash_account === null) tables.transactions = tables.transactions.filter((t) => t !== old);
+  else {
+    const row = {
+      upi_ref, account_id: p_cash_account, direction: "credit", amount_paise: txn.amount_paise, occurred_at: txn.occurred_at,
+      note: "From savings", is_transfer: true, status: "confirmed", source: "manual",
+    };
+    if (old) Object.assign(old, row);
+    else insertRow("transactions", row);
+  }
 };
 
 const session = { user: { id: "demo" }, access_token: "demo" };

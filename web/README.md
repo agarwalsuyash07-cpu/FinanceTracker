@@ -151,7 +151,7 @@ web/
 ## Database tables the app touches
 
 `categories`, `accounts` (read) · `transactions` (read/write) · `payee_rules` (upsert from "Always") · `raw_emails` (read) · `account_balances` (read/insert) · `owed` (read/write) ·
-`set_split()`, `settle_debt()` RPCs · `month_budgets`, `budgets` (budget plan) · `subscriptions` (read, projection) · `push_subscriptions` (upsert).
+`set_split()`, `settle_debt()`, `mark_transfer()` RPCs · `month_budgets`, `budgets` (budget plan) · `subscriptions` (read, projection) · `push_subscriptions` (upsert).
 All are owner-only via RLS (`is_owner()`); `anon` has no grants. Schema: `../supabase/migrations/`.
 
 ## PWA and push

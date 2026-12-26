@@ -3,6 +3,7 @@ import { fromIstInput, toIstInput } from "../lib/dates";
 import { type Account, type Category, deleteTxn, markTransfer, setSplit as saveSplit, type Txn, updateTxn } from "../lib/db";
 import { toPaise } from "../lib/money";
 import { accountLabel, isLent } from "../lib/tickets";
+import { DeleteButton } from "./DeleteButton";
 
 const asInput = (p: number) => `${Math.trunc(p / 100)}.${String(p % 100).padStart(2, "0")}`;
 const field = "h-12 w-full rounded-xl border border-seam bg-rack px-4 text-[16px] placeholder:text-dim";
@@ -25,7 +26,6 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
   const [split, setSplit] = useState(txn.is_split);
   const [transfer, setTransfer] = useState(txn.is_transfer);
   const [intoCash, setIntoCash] = useState(false);
-  const [armedDelete, setArmedDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,6 +50,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
     setError(null);
     try {
       await action();
+      ref.current?.close(); // Closes only this sheet: after Cancel the ref is empty, so a late save leaves the next one alone.
       onSaved();
     } catch {
       setError("Couldn't save. Check your connection and try again.");
@@ -61,21 +62,28 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
   // Un-splitting (or making it a transfer) clears open debts.
   const save = () =>
     run(async () => {
-      const patch = {
+      const fields = {
         amount_paise: amountP!,
         payee: payee.trim() || null,
-        category_id: transfer ? null : Number(categoryId),
-        status: "confirmed" as const,
         account_id: Number(accountId),
         occurred_at: fromIstInput(when),
         note: note.trim() || null,
-        is_split: split && !transfer,
-        is_transfer: transfer,
       };
-      // Cash side first: if it fails, nothing has changed yet.
-      if (transfer && intoCash && canIntoCash) await markTransfer({ ...txn, ...patch }, cash!.id);
-      await updateTxn(txn.id, patch);
-      if (txn.is_split && !patch.is_split) await saveSplit(txn.id, []);
+      const isSplit = split && !transfer;
+      if (transfer && !txn.is_transfer) {
+        // The edits go first, not yet as a transfer; the DB then marks it, with any cash side, in one go.
+        await updateTxn(txn.id, fields);
+        await markTransfer(txn, intoCash && canIntoCash ? cash!.id : null);
+      } else {
+        await updateTxn(txn.id, {
+          ...fields,
+          category_id: transfer ? null : Number(categoryId),
+          status: "confirmed",
+          is_split: isSplit,
+          is_transfer: transfer,
+        });
+      }
+      if (txn.is_split && !isSplit) await saveSplit(txn.id, []);
     });
 
   return (
@@ -83,6 +91,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
       ref={ref}
       tabIndex={-1}
       onClose={onClose}
+      onCancel={(e) => busy && e.preventDefault()} // leaving wouldn't stop the save, and would hide its failure
       aria-labelledby="edit-title"
       className="mx-0 mb-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl border-t border-seam bg-satchel p-0 text-paper outline-none backdrop:bg-black/60"
     >
@@ -96,7 +105,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
       >
         <div className="flex items-center justify-between">
           <h2 id="edit-title" className="text-[20px] font-bold">Edit transaction</h2>
-          <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted">
+          <button type="button" disabled={busy} onClick={() => ref.current?.close()} className="min-h-11 px-2 font-semibold text-muted disabled:text-dim">
             Cancel
           </button>
         </div>
@@ -150,14 +159,7 @@ export function EditSheet({ txn, categories, accounts, onClose, onSaved }: {
         <button type="submit" disabled={busy || !!invalid} className="h-14 rounded-xl bg-paper text-[17px] font-bold text-ink disabled:bg-rack disabled:text-dim">
           Save changes
         </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => (armedDelete ? run(() => deleteTxn(txn.id)) : setArmedDelete(true))}
-          className="mt-4 min-h-11 self-center px-4 font-semibold text-alert"
-        >
-          {armedDelete ? "Tap again to delete" : "Delete payment"}
-        </button>
+        <DeleteButton label="Delete payment" disabled={busy} onDelete={() => run(() => deleteTxn(txn.id))} />
       </form>
     </dialog>
   );

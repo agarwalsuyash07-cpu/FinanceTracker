@@ -24,7 +24,7 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
   onCount: (n: number) => void;
   onAddCash: () => void;
   onOpenBudget: () => void;
-  notify: (m: string) => void;
+  notify: (m: string, unsaved?: number[]) => void;
 }) {
   const ready = categories.length > 0;
   // oxlint-disable-next-line react/purity -- read fresh on every render, so "today" moves on after a resume
@@ -47,10 +47,6 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
   const income = useMemo(() => incomeIds(categories), [categories]);
   const plan = budget.data;
   const balances = accountBalances.data;
-
-  const reload = () => {
-    for (const q of [inbox, budget, prevBudget, accountBalances, history]) q.reload();
-  };
 
   const view = inbox.data && ready ? inboxView(withSorted(inbox.data, sorted), income, now) : null;
   const anchorOf = (a?: Account) => balances?.anchors.find((x) => x.account_id === a?.id) ?? null;
@@ -186,10 +182,7 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
           accountId={(settingBalance === "bank" ? bank : cash)!.id}
           current={balanceOf(settingBalance === "bank" ? bank : cash)}
           onClose={() => setSettingBalance(null)}
-          onSaved={() => {
-            setSettingBalance(null);
-            reload();
-          }}
+          onSaved={refreshShown}
         />
       )}
       {editing && (
@@ -198,10 +191,7 @@ export function Inbox({ categories = [], accounts = [], onCount, onAddCash, onOp
           categories={categories}
           accounts={accounts}
           onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            reload();
-          }}
+          onSaved={refreshShown}
         />
       )}
     </section>
